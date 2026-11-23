@@ -1,8 +1,8 @@
-# 🐐 GOAT Academy: Content Machine (Claude Code plugin)
+# 🐐 GOAT контент студи (Claude Code plugin)
 
-<p align="center"><img src="assets/poster.png" alt="GOAT Academy: вирал формат ологч"></p>
+<p align="center"><img src="assets/poster.png" alt="GOAT контент студи"></p>
 
-GOAT Academy-ийн гишүүдэд зориулсан контент машин. Claude өөрийн browser-ийг нээгээд:
+GOAT Academy-ийн гишүүдэд зориулсан контент студи. Claude өөрийн browser-ийг нээгээд:
 
 1. Таны niche-д Instagram Reels, TikTok дээр **жижиг аккаунтуудын вирал болсон форматыг**
    олно (ердийн үзэлтээсээ 3x+ авсан бичлэг).
@@ -81,7 +81,7 @@ Claude-ийн browser-оос **өдөрт хамгийн ихдээ 2 пост**
 | Аватар (kie.ai) | ~$0.09, нэг удаа |
 | Монгол дуу хоолой ([ElevenLabs](https://elevenlabs.io)) | Үнэгүй багц бага; олон видеонд төлбөртэй багц |
 
-Сарын төсвөө тохиргооны үеэр хэлнэ; машин түүнээс хэтрүүлэхгүй.
+Сарын төсвөө тохиргооны үеэр хэлнэ; Claude түүнээс хэтрүүлэхгүй.
 
 ## Нууцлал
 
@@ -97,12 +97,12 @@ Claude-ийн browser-оос **өдөрт хамгийн ихдээ 2 пост**
 
 ```
 .claude-plugin/        plugin.json, marketplace.json
-.mcp.json              Claude-ийн browser (Playwright MCP)
+.mcp.json              Туслах browser (Playwright): carousel зурах, файл upload хийх
 WORKSPACE.md           ~/.goat-academy/ хавтасны бүтэц, горимууд, browser-ийн дүрэм
 hooks/                 Тохиргоо, долоо хоногийн сануулга, бие даах горимын асуулт
 skills/
   goat-setup/          Тохиргоо
-  goat-week/           Долоо хоногийн контент машин (гол)
+  goat-week/           Долоо хоногийн контентыг бүтээж товлох (гол)
   goat-viral-format/   Вирал формат судалгаа (+ score.js, free_fetch.py)
   goat-ideas/          Санааны хөдөлгүүр (brain/: Jun Yuh-ийн контент санааны аргачлал)
   goat-schedule/       TikTok Studio, Meta Business Suite-д товлох
@@ -113,7 +113,7 @@ skills/
 
 ---
 
-**English:** A content machine plugin for GOAT Academy members. Claude drives its own browser to research viral formats, generates ideas with a Jun Yuh-based idea engine, creates videos and carousels, schedules them in TikTok Studio and Meta Business Suite, and learns from results. Viral research finds viral Instagram Reels
+**English:** GOAT Content Studio, a Claude Code plugin for GOAT Academy members. Claude drives its own browser to research viral formats, generates ideas with a Jun Yuh-based idea engine, creates videos and carousels, schedules them in TikTok Studio and Meta Business Suite, and learns from results. Viral research finds viral Instagram Reels
 and TikTok formats in a member's niche: posts from small accounts (≤100K followers) that got
 3x+ the account's usual views (median of its other recent videos), fetched free with yt-dlp
 and Instaloader, then turns them into 10 ready-to-shoot post ideas and a 2-week traffic plan,
