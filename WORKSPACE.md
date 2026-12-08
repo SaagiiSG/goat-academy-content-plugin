@@ -9,29 +9,182 @@ next to the `skills/` folder).
 | Path | Written by | What it holds |
 |---|---|---|
 | `state.json` | all | Machine state (see below) |
-| `profile.md` | goat-setup | Niche, message, 3 content pillars + story pillar, audience, offer and traffic goal, posting capacity, language, brand colors and font, handles |
-| `taste.md` | goat-week, goat-review | What the member likes and rejects, learned from feedback. Read before creating anything |
-| `formats.md` | goat-viral-format | Latest viral format report (dated). Refresh when older than 14 days |
-| `idea-bank.md` | goat-ideas | Ideas with status: `new`, `planned`, `posted`, `rejected` |
+| `profile.md` | goat-setup | The business and the buyer (headings below) |
+| `sources/` | goat-setup | Raw pastes, kept so nothing is re-asked: `chat-memory.md`, `grok-avatar.md` |
+| `formats.md` / `formats.json` | goat-viral-format | Latest finder report (dated). `.md` is for reading, `.json` is for the app |
+| `idea-bank.md` | goat-ideas | Ideas with status `new`, `used`, `rejected` |
+| `plan/<start YYYY-MM-DD>.json` | plan step | One 4-week plan, named by its start date |
+| `posts/<id>/` | make step, app | One folder per post: `card.json`, `script.md`, `caption.md`, `slides/`, `raw/`, the finished media, `proof-<event>.png` |
+| `raw/` | member | Clips the member filmed themselves. Used clips move to `raw/used/` |
+| `requests/` | app | Jobs the app asks Claude to do. Handled ones move to `requests/done/` |
+| `taste.md` | make step, goat-review | What the member likes and rejects, learned from feedback. Read before creating anything |
 | `results.md` | goat-review | One row per posted item: date, platform, format, idea, hook, views at 48h / 7d, notes |
-| `weeks/<YYYY>-W<NN>/` | goat-week | `plan.md` and one folder per post (`post-01/` ...) with `script.md`, `caption.md`, media files, `status.txt` |
+| `spend.md` | make step | kie.ai credits spent per post, to stay inside the monthly budget in `profile.md` |
 | `audit/<handle>/` | goat-audit | `data.json` (scores + weekly history) and `audit.html` (the audit page) |
 | `autopilot/` | goat-autopilot | `run.sh`/`run.cmd`, `autopilot.log`, `last-run.md` (latest unattended run report) |
-| `inbox/` | member | Clips the member filmed themselves, to be used by goat-week |
-| `keys.env` | member only | `ELEVENLABS_API_KEY=...`, `KIE_API_KEY=...`. The member writes this file themselves; the shell profile loads it. Never print its contents, never ask for a key in chat |
 | `avatar/` | goat-setup | The member's cartoon avatar set (make-avatar), used as the character in animations |
-| `spend.md` | goat-week | kie.ai credits spent per post, to stay inside the monthly budget in `profile.md` |
+| `keys.env` | member only | `ELEVENLABS_API_KEY=...`, `KIE_API_KEY=...`. The member writes this file themselves; the shell profile loads it. Never print its contents, never ask for a key in chat |
+
+**Nothing deletes on its own.** Handled request files move to `requests/done/`. Used clips move to
+`raw/used/`. The app removes a file only with `shell.trashItem`, after the member presses a button.
+
+### `profile.md` headings
+
+Each item under Product, Desires, Market sophistication, Avatars and Angles notes its source in
+brackets: `grok`, `chat`, `member` or `assumed`. A value nobody gave is written as `unknown`, never
+invented.
+
+- `## Business`
+- `## Product`
+- `## Desires`
+- `## Market sophistication`
+- `## Avatars` (core + sub)
+- `## Angles` (3)
+- `## Content`: platforms, posts/week, face or faceless, footage sources, AI budget/month, traffic
+  goal, pillars, optional editor skill
+- `## Brand`: colours, font, handles
+
+`language:` (see Language below) lives in this file too.
+
+### `posts/<id>/card.json`
+
+One card per post. `id` is `p0001`, `p0002`, ... (`p` plus four digits).
+
+```json
+{
+  "id": "p0003",
+  "plan": "2026-12-08",
+  "date": "2026-12-10",
+  "times": {"meta": "12:30", "tiktok": "20:00"},
+  "platforms": ["instagram", "facebook", "tiktok"],
+  "media": "carousel | video-member | video-ai",
+  "format": {"name": "...", "examples": ["url"], "evidence": "..."},
+  "avatar": "...", "desire": "...", "angle": "...",
+  "mission": "attract | nurture | position | convert",
+  "hook_a": "...", "hook_b": "...",
+  "idea": "I-0042",
+  "status": "idea",
+  "waiting_on": null,
+  "uploaded": {"meta": null, "tiktok": null},
+  "history": ["2026-12-08 09:10 · claude · new → idea"]
+}
+```
+
+- `plan` is the `id` of the plan file the card belongs to. `date` is `YYYY-MM-DD`; `times` holds one
+  `HH:MM` per publish event.
+- **Events.** `meta` is Instagram + Facebook through Meta Business Suite; `tiktok` is TikTok. A card
+  has one `times` entry and one `uploaded` entry per event it uses, not one per platform. `uploaded[event]`
+  is `null` until that event is uploaded, then the `publish_at` time.
+- `waiting_on` is the question for the member. It is set only when `status` is `waiting`, otherwise `null`.
+- `history` is one line per change: `YYYY-MM-DD HH:MM · who · from → to[ · note]`.
+- **Statuses:** `idea`, `draft`, `waiting`, `approved`, `scheduled`, `posted`, `skipped`, `failed`.
+  The board shows `failed` in the "Таныг хүлээж" (waiting on you) column and hides `skipped`.
+
+Who moves a card, and where:
+
+| Who | Moves |
+|---|---|
+| claude | `idea` → `draft` or `waiting` |
+| member / app | `draft` → `approved`, `idea` or `skipped`; `waiting` → `idea` |
+| schedule step | `approved` → `scheduled` |
+| review step (goat-review) | `scheduled` → `posted` |
+
+Other moves the engine allows: `idea` → `skipped`; `waiting` → `draft` or `skipped`; `draft` → `waiting`;
+`approved` → `idea`, `failed` or `skipped`; `scheduled` → `failed`; `failed` → `approved` or `skipped`;
+`skipped` → `idea`. `posted` is final.
+
+**Every status change goes through the CLI, never a hand edit.** A write goes to a unique `.tmp` file
+and is then renamed; a change that races another writer fails with `stale: ...`.
+
+```
+node "<plugin root>/scripts/cards.mjs" new <file.json|->
+node "<plugin root>/scripts/cards.mjs" set <id> <status> --by <who> [--note t] [--waiting-on t] [--expect s]
+node "<plugin root>/scripts/cards.mjs" list [--status a,b] [--plan id] [--due-days n] [--json]
+node "<plugin root>/scripts/cards.mjs" board
+node "<plugin root>/scripts/cards.mjs" plan-slots --start D [--weeks 4] --per-week N --events meta,tiktok
+node "<plugin root>/scripts/cards.mjs" check-pace
+node "<plugin root>/scripts/cards.mjs" can-upload <event>
+node "<plugin root>/scripts/cards.mjs" uploaded <id> <event> <publish_at> --by <who>
+```
+
+`set ... waiting` needs `--waiting-on`. `--expect <status>` refuses the change if the card is no longer
+in that status. `uploaded` records the event on the card and in `state.json`; when every event of an
+`approved` card is uploaded, the card becomes `scheduled`.
+
+### `plan/<start>.json`
+
+A plan is a 4-week window named by its start date, not a calendar month: a calendar month would leave
+a part-month plan for any member who starts mid-month.
+
+```json
+{
+  "id": "2026-12-08", "start": "2026-12-08", "end": "2027-01-04",
+  "posts_per_week": 4, "goal": "...", "avatar": "...",
+  "angles": ["...", "...", "..."],
+  "mix": {"attract": 3, "nurture": 1, "position": 2, "convert": 1}
+}
+```
+
+`id` equals `start`, and `end` is `start` + 27 days. Defaults: 4 posts a week (16 per plan); media 2
+video + 2 carousel a week; mission mix 3-1-2-1 (attract, nurture, position, convert) with
+at most 1 `convert` a week. `mix` holds the plan's post counts per mission.
+
+### `formats.json`
+
+```json
+{
+  "date": "2026-12-07",
+  "niches": {"worldwide": ["..."], "mongolia": "..."},
+  "accounts_checked": 0, "posts_checked": 0, "outliers": 0,
+  "sources": ["..."], "stopped": null,
+  "formats": [{
+    "name": "...", "what": "...", "why": "...", "for_your_business": "...",
+    "doable": "...", "mongolia": "...", "evidence": "...",
+    "examples": [{"url": "...", "platform": "...", "account": "...", "followers": 0,
+                  "views": 0, "usual_views": 0, "outlier": 0}]
+  }]
+}
+```
+
+`stopped` says why a run ended early (for example the first block), or `null`. Every number is a real
+reading; a missing one is `null`.
+
+### `idea-bank.md`
+
+One block per idea. Statuses: `new`, `used`, `rejected`. The old statuses `planned` and `posted` read
+as `used`. Keep at least 15 `new` ideas.
+
+```markdown
+## I-0042 · new · media: carousel · mission: attract
+- Avatar: ... · Desire: ... · Angle: ...
+- Hook A: "..."  Hook B: "..."
+- Format: [name] (example: URL)
+- 3P: Problem: ... / Pursuit: ... / Payoff: ...
+- CTA: ... (tied to the traffic goal)
+- Story needed: no | yes: "<one question for the member>"
+- Source: finder 2026-12-07 | brain | comment
+```
+
+### `requests/`
+
+The app asks Claude for work by writing a file here.
+
+- Name: `requests/<YYYYMMDD-HHMMSS>-<card|studio>-<kind>.json`
+- Content: `{"kind": "change|answer|footage|make-next", "card": "p0003", "text": "...", "at": "<ISO time>", "by": "app"}`
+  (`card` is the card id, or empty for a studio-wide request.)
+- When Claude has handled a request it moves the file to `requests/done/`.
 
 ### `state.json`
 
 ```json
 {
   "setup_done": true,
+  "setup_steps": {"business": "2026-12-08", "logins": "2026-12-08", "tools": "skipped",
+                  "app": null, "finder": null, "plan": null, "week1": null, "autopilot": null},
   "start_date": "2026-11-20",
   "mode": "learning",
   "autonomy_asked": false,
   "autonomy_granted_on": null,
-  "last_week_run": "2026-11-20",
   "last_formats_run": "2026-11-20",
   "platforms": ["instagram", "tiktok"],
   "instagram_handle": "...",
@@ -39,26 +192,37 @@ next to the `skills/` folder).
   "instagram_scheduler": "business_suite | instagram_app_only | none",
   "upload_browser": "builtin | helper",
   "guided_sessions": 1,
-  "upload_log": {},
-  "cooldown_until": {},
+  "upload_log": {"2026-12-10": [{"card": "p0003", "event": "meta", "publish_at": "2026-12-12T12:30"}]},
+  "cooldown_until": {"tiktok": "2026-12-12T09:00:00"},
   "last_audit": "2026-11-20",
   "audit_artifact_url": "https://claude.ai/artifact/...",
   "autopilot": {"type": "desktop | os", "time": "09:00", "installed_on": "2026-12-05"},
   "last_autopilot_run": "2026-12-06",
+  "app_url": "...",
+  "app_version": "...",
   "paused": false
 }
 ```
+
+- `setup_steps` has the keys `business`, `logins`, `tools`, `app`, `finder`, `plan`, `week1`,
+  `autopilot`. Each value is the date the step was done, or `"skipped"`; `null` means not yet.
+- `upload_log` is keyed by the member's local date `YYYY-MM-DD`. Each entry is
+  `{card, event, publish_at}`.
+- `cooldown_until` keys are `meta`, `instagram`, `facebook` and `tiktok`; values are ISO times. A `meta`
+  upload is blocked by a cooldown on `meta`, `instagram` or `facebook`.
 
 Read it with Python or by reading the file; when updating, change only your keys and keep the
 rest. Create the folder and file if missing.
 
 ## Modes
 
-- **learning** (first 14 days after `start_date`): every post is shown to the member before it
-  is scheduled. Ask what they like and dislike about each one, and write the lessons into
-  `taste.md` as short rules ("No emojis in hooks", "Prefers talking-head over text slides").
-- **After 14 days**, once: show what was learned (taste.md summary, best results) and ask
-  whether the machine may run on its own: create, schedule and report, without asking first.
+- **learning**: every post is shown to the member before it is scheduled. It ends after **8 approved
+  posts**, counted as cards whose status is `approved`, `scheduled` or `posted`. Days do not count.
+  Ask what they like and dislike about each post, and write the lessons into `taste.md` as short
+  rules ("No emojis in hooks", "Prefers talking-head over text slides"). After 2-3 similar notes a
+  lesson becomes a firm rule.
+- **After the 8th approved post**, once: show what was learned (taste.md summary, best results) and
+  ask whether the studio may run on its own: create, schedule and report, without asking first.
   Record the answer in `state.json` (`autonomy_asked`, `mode`, `autonomy_granted_on`).
 - **autonomous**: create and schedule without asking, then send one short summary of what was
   scheduled. Still stop and ask when something is unusual: a new platform, a post that
@@ -71,24 +235,22 @@ rest. Create the folder and file if missing.
 Platforms flag accounts that act like bots. Everything that goes out through Claude's
 browser follows these limits, in every mode, interactive or autopilot:
 
-- **At most 2 posts per calendar day from this browser, all platforms together.** One video
-  sent to both Instagram and TikTok counts as 2. This covers both uploads (the browser work
-  of creating or scheduling a post) and publish times (no more than 2 posts going live per
-  day).
-- The 2 publish times on a day are at least 4 hours apart.
-- Within one run, wait 2–5 minutes between two uploads; type captions at a human pace
-  (`browser_type` without instant fill where the tool allows it); no rapid repeated clicks.
-- Track it in `state.json` → `upload_log`: `{"2026-11-20": [{"post": "W47/post-01",
-  "platform": "tiktok", "publish_at": "2026-11-21T20:00"}]}`. Before any upload, count
-  today's entries; at 2, stop and leave the rest for the next day.
-- Research browsing (other people's profiles) is separate but still slow: ≤ 25 profiles per
-  run, a few seconds between pages.
+- **At most 2 uploads a day** and **at most 2 publish events a day**, at least **4 hours apart**.
+- **Instagram + Facebook through Meta Business Suite count as one upload and one publish event**
+  (event `meta`). TikTok is its own event (`tiktok`). Without Business Suite, Instagram and Facebook
+  go out only while Claude runs, or by hand.
+- Wait 2-5 minutes between two uploads; type captions at a human pace (`browser_type` without
+  instant fill where the tool allows it); no rapid repeated clicks.
+- Track it in `state.json` -> `upload_log`. Before any upload run `can-upload <event>`; at 2 uploads
+  today it refuses, so stop and leave the rest for the next day. After an upload run `uploaded`.
+- Research in the logged-in browser: at most 25 profiles per run, a few seconds between pages.
+- Logged-out reads (yt-dlp, our Instagram reader): at most 25 accounts per platform per run, slowly,
+  and the run stops at the first block.
 - If a platform shows a warning, captcha or "unusual activity": stop all browser work on that
-  platform for 48 hours (`state.json` → `cooldown_until`) and tell the member.
+  platform for **48 hours** (`state.json` -> `cooldown_until`) and tell the member.
 
-Because uploads are capped at 2 a day, a week of posts is uploaded day by day (by
-goat-autopilot, or whenever the member opens Claude), each one scheduled for its planned
-time.
+Because uploads are capped at 2 a day, a plan is uploaded day by day (by goat-autopilot, or whenever
+the member opens Claude), each post scheduled for its planned time.
 
 ## The browsers
 
@@ -125,8 +287,8 @@ Rules for both:
   like bots. Keep research to about 25 profiles per run.
 - Never type a password. If a login page, captcha or code request appears, ask the member to
   handle it in the browser pane and tell you when done (unattended: skip, see goat-autopilot).
-- Never sign out or change account settings. Only upload files from the current `weeks/`
-  folder, and only to the member's own accounts.
+- Never sign out or change account settings. Only upload files from the member's `posts/`
+  folders, and only to the member's own accounts.
 
 ## Language
 
