@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { newCard, applyStatus, boardSummary } from "./lib/card-core.mjs";
+import { newCard, applyStatus, boardSummary, markUploaded } from "./lib/card-core.mjs";
+import { planSlots, checkPace, canUpload, logUpload } from "./lib/pace.mjs";
 
 export const GOAT_HOME = process.env.GOAT_HOME || join(homedir(), ".goat-academy");
 // Resolve per call so tests/app can pass a home; default is GOAT_HOME.
@@ -99,7 +100,26 @@ async function main(argv) {
     else for (const c of cards) console.log(`${c.id} ${c.date ?? "-"} ${c.status} ${c.media ?? "-"} "${c.hook_a ?? ""}"`);
   } else if (cmd === "board") {
     console.log(boardSummary(await readCards(home)));
-  } else throw new Error("usage: cards.mjs new|set|list|board");
+  } else if (cmd === "plan-slots") {
+    if (!o.start || !o["per-week"] || !o.events) throw new Error("usage: plan-slots --start D [--weeks 4] --per-week N --events meta,tiktok");
+    console.log(JSON.stringify(planSlots({start: o.start, weeks: Number(o.weeks ?? 4), perWeek: Number(o["per-week"]), events: o.events.split(",")}), null, 2));
+  } else if (cmd === "check-pace") {
+    const cards = (await readCards(home)).filter(c => c.date && !["skipped", "posted"].includes(c.status));
+    const problems = checkPace(cards.map(c => ({date: c.date, times: c.times ?? {}})));
+    problems.forEach(p => console.log(p));
+    if (problems.length) process.exitCode = 1;
+  } else if (cmd === "can-upload") {
+    if (!pos[0]) throw new Error("usage: can-upload <event>");
+    const r = canUpload(await readState(home), pos[0], now);
+    console.log(`left ${r.left}${r.reason ? " " + r.reason : ""}`);
+    if (!r.ok) process.exitCode = 1;
+  } else if (cmd === "uploaded") {
+    const [id, event, publishAt] = pos;
+    if (!id || !event || !publishAt || !o.by) throw new Error("usage: uploaded <id> <event> <publish_at> --by <who>");
+    await updateCard(id, home, c => markUploaded(c, event, publishAt, {by: o.by, now}));
+    // Card first: if it throws, the log gets no entry.
+    await writeState({upload_log: logUpload(await readState(home), {card: id, event, publish_at: publishAt}, now).upload_log}, home);
+  } else throw new Error("usage: cards.mjs new|set|list|board|plan-slots|check-pace|can-upload|uploaded");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
