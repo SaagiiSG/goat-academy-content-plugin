@@ -107,7 +107,7 @@ export function App() {
     setBusy((b) => [...b, key])
     try {
       say(await fn())
-      if (key !== STUDIO) setOpenId(null)
+      setOpenId((id) => (id === key ? null : id)) // close only if the sheet still shows this card
     } catch (e) {
       say(errText(e), true)
     } finally {
@@ -117,10 +117,18 @@ export function App() {
     }
   }
 
-  // Hands work to Claude. Task 16 spike: if room.sendToClaudeSession works from the installed window, call it here after the queue write.
-  const handOff = async (kind: string, card = "", text = "") => {
-    await queueRequest(desktop, { kind, card, text })
-    return t.queuedToast
+  // Hands a queued request to Claude. Task 16 spike: if room.sendToClaudeSession works from the installed window, call it here.
+  const handOff = async (_file: string) => {}
+
+  // Request first, status second. A failed queue write changes nothing, so the typed text stays in the box.
+  // A failed status write (stale) still leaves the request file, and goat-make step 1 re-makes the card from it.
+  const request = async (c: Post | null, kind: string, text = "") => {
+    if (c && kind === "change") await appendTaste(desktop, c.id, "change", text)
+    const file = await queueRequest(desktop, { kind, card: c?.id ?? "", text })
+    let done = t.queuedToast
+    if (c) await setStatus(desktop, c, "idea", { note: kind }).catch(() => (done = t.queuedAnyway))
+    await handOff(file)
+    return done
   }
 
   const act = (c: Post) => (a: Action, text = "", files: File[] = []) =>
@@ -136,17 +144,11 @@ export function App() {
           await taste("skipped")
           return t.skippedToast
         case "change":
-          await setStatus(desktop, c, "idea", { note: "change" })
-          await taste("change")
-          return handOff("change", c.id, text)
         case "answer":
-          await setStatus(desktop, c, "idea", { note: "answer" })
-          return handOff("answer", c.id, text)
-        case "footage": {
+          return request(c, a, text)
+        case "footage":
           await saveFootage(desktop, c.id, files) // throws before any write when a file is over 500 MB
-          await setStatus(desktop, c, "idea", { note: "footage" })
-          return handOff("footage", c.id, files.map((f) => f.name).join(", "))
-        }
+          return request(c, "footage", files.map((f) => f.name).join(", "))
         case "retry":
           await setStatus(desktop, c, "approved", { note: "retry" })
           return t.retried
@@ -172,7 +174,7 @@ export function App() {
         skipped={cards.filter((c) => c.status === "skipped").length}
         showSkipped={showSkipped}
         onToggleSkipped={() => setShowSkipped((v) => !v)}
-        onMakeNext={() => run(STUDIO, () => handOff("make-next"))}
+        onMakeNext={() => run(STUDIO, () => request(null, "make-next"))}
         busy={busy.includes(STUDIO)}
         canAct={full && !board?.missing}
       />

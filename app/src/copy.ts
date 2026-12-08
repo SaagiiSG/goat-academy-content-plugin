@@ -9,6 +9,7 @@ export const t = {
   makeNext: "Дараагийнхыг хийх",
   queued: "Дараалалд",
   queuedToast: "Дараалалд орлоо. Claude-аа нээгээрэй, шууд эхэлнэ.",
+  queuedAnyway: "Хүсэлтийг хүлээж авлаа. Пост энэ хооронд өөрчлөгдсөн ч Claude үүнийг шалгаад хийнэ.",
   empty: "Хоосон",
   noHook: "Hook хараахан алга",
   hookB: "Hook B",
