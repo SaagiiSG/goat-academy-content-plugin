@@ -1,12 +1,13 @@
 {
   "name": "goat-content-machine",
-  "version": "0.5.0",
-  "description": "GOAT Academy content machine: finds viral Instagram Reels and TikTok formats, creates posts with a Jun Yuh-based idea engine and the GOAT video plugins, and schedules them. Mongolian-first.",
+  "version": "1.0.0",
+  "description": "GOAT Content Studio: a free viral-format finder, an Origins-led idea brain, cards and a board app, and scheduling to Instagram, Facebook and TikTok. Mongolian-first.",
   "author": {
     "name": "GOAT Academy"
   },
   "keywords": [
     "instagram",
+    "facebook",
     "tiktok",
     "reels",
     "viral",

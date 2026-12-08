@@ -10,8 +10,8 @@
     {
       "name": "goat-content-machine",
       "source": "./",
-      "description": "Контент машин: вирал формат, санаа, видео/carousel, автомат товлолт (Instagram, TikTok)",
-      "version": "0.5.0"
+      "description": "Контент студи: үнэгүй вирал формат ологч, Origins-ээр удирдуулсан санааны хөдөлгүүр, карт ба самбар апп, Instagram, Facebook, TikTok-д товлолт",
+      "version": "1.0.0"
     }
   ]
 }
