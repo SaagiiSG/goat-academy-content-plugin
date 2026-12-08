@@ -54,7 +54,7 @@ test("setStatus approves and records app", async () => {
   assert.equal(next.status, "approved");
   const onDisk = JSON.parse(await fs.readFile(path.join(home, "posts/p0001/card.json"), "utf8"));
   assert.match(onDisk.history.at(-1), /· app · draft → approved$/);
-  assert.deepEqual((await fs.readdir(path.join(home, "posts/p0001"))), ["card.json"]);
+  assert.deepEqual(await fs.readdir(path.join(home, "posts/p0001")), ["card.json"]);
 });
 
 test("setStatus refuses when the file changed underneath", async () => {
@@ -78,7 +78,7 @@ test("setStatus refuses when Claude writes while the tmp file is written", async
 test("queueRequest writes the request file", async () => {
   const { fake, home } = await fixture();
   const name = await queueRequest(fake, { kind: "change", card: "p0003", text: "богино болго" });
-  assert.match(name, /^\d{8}-\d{6}-p0003-change\.json$/);
+  assert.match(name, /^\d{8}-\d{6}-p0003-change(-\d+)?\.json$/);
   const r = JSON.parse(await fs.readFile(path.join(home, "requests", name), "utf8"));
   assert.equal(r.text, "богино болго");
   assert.equal(r.by, "app");
@@ -86,6 +86,17 @@ test("queueRequest writes the request file", async () => {
   assert.ok(!isNaN(new Date(r.at)));
   const s = await queueRequest(fake, { kind: "make-next" });
   assert.match(s, /-studio-make-next\.json$/);
+});
+
+test("queueRequest never overwrites a same-second request", async () => {
+  const { fake, home } = await fixture();
+  const t = new Date(2026, 11, 8, 10, 0, 0);
+  const a = await queueRequest(fake, { kind: "change", card: "p0003", text: "1" }, t);
+  const b = await queueRequest(fake, { kind: "change", card: "p0003", text: "2" }, t);
+  assert.notEqual(a, b);
+  assert.match(b, /-p0003-change-2\.json$/);
+  assert.equal(JSON.parse(await fs.readFile(path.join(home, "requests", a), "utf8")).text, "1");
+  assert.equal(JSON.parse(await fs.readFile(path.join(home, "requests", b), "utf8")).text, "2");
 });
 
 test("appendTaste creates the heading once", async () => {

@@ -47,7 +47,7 @@ export async function setStatus(desktop, card, to, { note, waitingOn } = {}) {
   const file = `${HOME}/posts/${card.id}/card.json`;
   const before = await readJson(fs, file);
   const next = applyStatus(before, to, { by: "app", now: new Date(), note, waitingOn, expectedFrom: card.status });
-  const tmp = `${file}.${Math.random().toString(36).slice(2, 10)}.tmp`;
+  const tmp = `${file}.app.tmp`; // fixed name: refused writes overwrite it, never pile up
   await fs.writeFile(tmp, JSON.stringify(next, null, 2) + "\n", "utf8");
   const now = await readJson(fs, file);
   if (now.status !== before.status || now.history.length !== before.history.length)
@@ -56,10 +56,11 @@ export async function setStatus(desktop, card, to, { note, waitingOn } = {}) {
   return next;
 }
 
-export async function queueRequest(desktop, { kind, card = "", text = "" }) {
-  const d = new Date();
-  const name = `${day(d).replaceAll("-", "")}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${card || "studio"}-${kind}.json`;
+export async function queueRequest(desktop, { kind, card = "", text = "" }, d = new Date()) {
+  const base = `${day(d).replaceAll("-", "")}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${card || "studio"}-${kind}`;
   await desktop.fs.mkdir(`${HOME}/requests`, { recursive: true });
+  let name = `${base}.json`;
+  for (let n = 2; (await desktop.fs.exists(`${HOME}/requests/${name}`)) || (await desktop.fs.exists(`${HOME}/requests/done/${name}`)); n++) name = `${base}-${n}.json`;
   await desktop.fs.writeFile(`${HOME}/requests/${name}`, JSON.stringify({ kind, card, text, at: d.toISOString(), by: "app" }, null, 2) + "\n", "utf8");
   return name;
 }
