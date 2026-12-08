@@ -95,7 +95,13 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+@utility gutter {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
 @layer base {
+  html, body, #root { height: 100%; }
   * { @apply border-border outline-ring/50; }
   html { color-scheme: light dark; }
   :root[data-theme="light"] { color-scheme: light; }

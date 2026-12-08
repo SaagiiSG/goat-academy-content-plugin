@@ -1,15 +1,70 @@
-// Dev only: a fake desktop over in-memory fixture cards, one per column. Imported under import.meta.env.DEV.
-const mk = (id: string, status: string, hook: string) => ({
-  id, status, date: "2026-12-10", hook, waiting_on: status === "waiting" ? "таны хариу" : null,
-  platforms: ["instagram"], uploaded: { meta: null }, history: ["2026-12-01 09:00 · dev · new → idea"],
-})
+// Dev only: a fake desktop over in-memory fixture cards, at least one per column. Imported under import.meta.env.DEV.
 const files = new Map<string, string>()
+const sizes = new Map<string, number>()
 const put = (p: string, o: unknown) => files.set(p, typeof o === "string" ? o : JSON.stringify(o))
 const H = "~/.goat-academy"
-;[["idea", "MOCK санаа"], ["draft", "MOCK ноорог"], ["waiting", "MOCK хүлээж"], ["approved", "MOCK батлагдсан"], ["scheduled", "MOCK товлосон"], ["posted", "MOCK нийтлэгдсэн"]]
-  .forEach(([s, h], i) => put(`${H}/posts/p000${i + 1}/card.json`, mk(`p000${i + 1}`, s, h)))
+
+const base = {
+  avatar: "Шинээр кофе шоп нээсэн 25-35 настай эзэн",
+  desire: "Өглөө бүр дүүрэн үйлчлүүлэгчтэй байх",
+  angle: "Цаг хэмнэнэ",
+  format: { name: "Өмнө / Дараа", examples: ["https://www.instagram.com/p/C0ffee1/", "http://not-https.example/x", "javascript:alert(1)"] },
+}
+type Fx = [string, string, string, string, string[], string, Record<string, unknown>?]
+const fx: Fx[] = [
+  ["idea", "2026-12-14", "12:30", "video-member", ["instagram", "tiktok"], "Кофе шопын эзэд хамгийн их алддаг 3 зүйл"],
+  ["idea", "2026-12-16", "19:00", "carousel", ["instagram", "facebook"], "Нэг аяга латте яг хэдэн төгрөгийн ашиг өгдөг вэ"],
+  ["draft", "2026-12-10", "12:30", "carousel", ["instagram", "facebook"], "Өглөөний дараалал 15 минутаас 4 минут болсон түүх"],
+  ["draft", "2026-12-11", "20:00", "video-ai", ["tiktok"], "Шинэ эзэд меню дээрээ хийдэг ганц алдаа"],
+  ["waiting", "2026-12-12", "12:30", "video-member", ["instagram", "tiktok"], "Анхны өдрөө би юунаас хамгийн их айж байсан бэ",
+    { waiting_on: "Анх кофе шопоо нээхдээ хамгийн их юунаас айж байсан бэ? Нэг жишээ бичээрэй." }],
+  ["failed", "2026-12-09", "19:00", "video-member", ["tiktok"], "Баристагаа 2 долоо хоногт сургах арга"],
+  ["approved", "2026-12-13", "12:30", "carousel", ["instagram", "facebook"], "Үйлчлүүлэгч дахин ирэх 5 шалтгаан"],
+  ["scheduled", "2026-12-08", "12:30", "video-member", ["instagram", "facebook", "tiktok"], "Өдөрт 200 аяга: бидний өглөөний систем"],
+  ["posted", "2026-12-03", "12:30", "carousel", ["instagram"], "Кофе шопын түрээсээ хэрхэн тооцох вэ"],
+  ["posted", "2026-12-05", "20:00", "video-ai", ["tiktok"], "Шинэ эзний 30 хоног"],
+  ["skipped", "2026-12-15", "12:30", "carousel", ["instagram"], "Кофены үрийн 4 төрөл"],
+]
+const ev = (pl: string[]) => [...(pl.some((p) => p !== "tiktok") ? ["meta"] : []), ...(pl.includes("tiktok") ? ["tiktok"] : [])]
+fx.forEach(([status, date, time, media, platforms, hook, extra], i) => {
+  const id = `p${String(i + 1).padStart(4, "0")}`
+  const events = ev(platforms)
+  const history = ["2026-12-01 09:00 · claude · new → idea"]
+  if (["draft", "approved", "scheduled", "posted", "failed"].includes(status)) history.push("2026-12-07 21:10 · claude · idea → draft")
+  if (["approved", "scheduled", "posted", "failed"].includes(status)) history.push("2026-12-08 08:02 · app · draft → approved")
+  if (status === "failed") history.push("2026-12-08 11:40 · claude · approved → failed · TikTok upload refused: video over 10 min")
+  if (status === "waiting") history.push("2026-12-07 21:30 · claude · idea → waiting · story needed")
+  if (status === "skipped") history.push("2026-12-08 08:05 · app · idea → skipped")
+  put(`${H}/posts/${id}/card.json`, {
+    ...base, id, plan: "2026-12-08", date, status, media, platforms, hook_a: hook, hook_b: "Нэг өөрчлөлт, хоёр дахин их дараалал",
+    times: Object.fromEntries(events.map((e) => [e, e === "tiktok" ? "20:00" : time])),
+    uploaded: Object.fromEntries(events.map((e) => [e, null])), waiting_on: null, ...extra, history,
+  })
+})
+put(`${H}/posts/p0003/script.md`, "Слайд 1: Өглөөний дараалал 15 минутаас 4 минут болсон түүх\nСлайд 2: Асуудал: нэг кассчин, гурван захиалгын суваг\nСлайд 3: Шийдэл: урьдчилсан захиалга + 2 цэгтэй касс\nСлайд 4: Үр дүн: 4 минут, 30% илүү борлуулалт\nСлайд 5: CTA: Профайл дээрх линкээр үнэгүй зөвлөгөө аваарай")
+put(`${H}/posts/p0003/caption.md`, "Өглөөний дараалал 15 минутаас 4 минут болсон нь ганц өөрчлөлтөөс болсон.\n\nТаны кофе шоп дээр хамгийн удаан алхам аль нь вэ? Коммент дээр бичээрэй.\n\n#кофешоп #бизнес #улаанбаатар")
+put(`${H}/posts/p0004/script.md`, "0-1 сек: Шинэ эзэд меню дээрээ хийдэг ганц алдаа\n1-6 сек: 40 зүйлтэй меню = удаан шийдвэр = урт дараалал\n6-12 сек: 12 зүйлээр эхэл, хамгийн их зарагддаг 3-ыг дээр нь тавь")
+put(`${H}/posts/p0004/video.mp4`, "")
+sizes.set(`${H}/posts/p0004/video.mp4`, 42 * 1024 * 1024)
+
+// Slide previews: drawn once on a canvas, stored as base64 PNG like real files read with "base64".
+;["Өглөөний дараалал", "Асуудал", "Шийдэл", "Үр дүн", "CTA"].forEach((label, i) => {
+  const c = document.createElement("canvas")
+  c.width = 216; c.height = 270
+  const g = c.getContext("2d")!
+  g.fillStyle = i % 2 ? "#FBEDE6" : "#1D1F27"; g.fillRect(0, 0, 216, 270)
+  g.fillStyle = i % 2 ? "#111111" : "#F3F1EC"; g.font = "800 22px -apple-system, sans-serif"; g.fillText(label, 16, 48)
+  g.fillStyle = "#D8431E"; g.beginPath(); g.arc(24, 240, 6, 0, 7); g.fill()
+  put(`${H}/posts/p0003/slides/slide-0${i + 1}.png`, c.toDataURL("image/png").split(",")[1])
+})
+
 put(`${H}/state.json`, { setup_done: true })
-put(`${H}/plan/2026-12-08.json`, { id: "2026-12-08", start: "2026-12-08", end: "2027-01-04" })
+put(`${H}/plan/2026-12-08.json`, {
+  id: "2026-12-08", start: "2026-12-08", end: "2027-01-04", posts_per_week: 4,
+  goal: "Instagram-аас сард 30 шинэ үйлчлүүлэгч", avatar: base.avatar,
+  angles: ["Цаг хэмнэнэ", "Мөнгө хэмнэнэ", "Анхны 30 хоногоо давах"],
+})
+put(`${H}/requests/20261208-090000-p0001-change.json`, { kind: "change", card: "p0001", text: "богинохон", at: "2026-12-08T09:00:00Z", by: "app" })
 
 const kids = (dir: string) => {
   const seen = new Map<string, boolean>()
@@ -27,9 +82,11 @@ export const mockDesktop = {
     async appendFile(p: string, d: string) { files.set(p, (files.get(p) ?? "") + d) },
     async readdir(p: string) { return kids(p) },
     async exists(p: string) { return p === H || files.has(p) || kids(p).length > 0 },
+    async stat(p: string) { const v = files.get(p); if (v === undefined) throw new Error("ENOENT " + p); return { size: sizes.get(p) ?? v.length, isFile: true } },
     async mkdir() {},
     async rename(a: string, b: string) { files.set(b, files.get(a)!); files.delete(a) },
   },
   shell: { async openPath() {} },
   notification: { async show() {} },
+  permissions: { async state() { return "granted" } },
 }
