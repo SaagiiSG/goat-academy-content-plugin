@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { decide, SETUP_STEPS } from "../hooks/session_start.mjs";
+
+const now = new Date(2026, 11, 7, 9);
+const version = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url))).version;
+const allSteps = Object.fromEntries(SETUP_STEPS.map(s => [s, "2026-12-01"]));
+async function home(state, {profile = true, files = {}} = {}) {
+  const h = await mkdtemp(join(tmpdir(), "goat-hook-"));
+  if (profile) await writeFile(join(h, "profile.md"), "# Business\n");
+  if (state !== undefined) await writeFile(join(h, "state.json"), typeof state === "string" ? state : JSON.stringify(state));
+  for (const [p, c] of Object.entries(files)) { await mkdir(join(h, p, ".."), {recursive: true}); await writeFile(join(h, p), c); }
+  return h;
+}
+const card = (id, o) => JSON.stringify({id, status: "idea", date: "2026-12-30", history: [], ...o});
+const cardFiles = cs => Object.fromEntries(cs.map(([id, o]) => [`posts/${id}/card.json`, card(id, o)]));
+const done = {setup_done: true, setup_steps: allSteps, mode: "learning"};
+const planFile = end => ({"plan/2026-11-15.json": JSON.stringify({id: "2026-11-15", start: "2026-11-15", end})});
+
+test("first session greets and counts", async () => {
+  const h = await home(undefined, {profile: false});
+  const m = await decide(h, now);
+  assert.match(m, /\/goat-setup/); assert.match(m, /FIRST/);
+  assert.equal(JSON.parse(await readFile(join(h, "state.json"), "utf8")).guided_sessions, 1);
+  await decide(h, now); await decide(h, now);
+  assert.equal(await decide(h, now), null);
+});
+test("resume names the next unfinished step", async () => {
+  const h = await home({setup_steps: {business: "x", logins: "x"}});
+  assert.match(await decide(h, now), /continue[\s\S]*tools|tools[\s\S]*continue/);
+});
+test("mid-setup does not mention goat-plan", async () => {
+  const h = await home({setup_steps: {business: "x", logins: "x"}});
+  assert.doesNotMatch(await decide(h, now), /goat-plan/);
+});
+test("v0.5 member (setup_done, no steps) gets resume", async () => {
+  assert.match(await decide(await home({setup_done: true}), now), /continue/);
+});
+test("app requests come first", async () => {
+  const h = await home(done, {files: {...planFile("2027-02-01"), "requests/a.json": "{}", "requests/done/x.json": "{}"}});
+  const m = await decide(h, now);
+  assert.match(m, /1 request/); assert.match(m, /goat-make/);
+});
+test("waiting cards are listed", async () => {
+  const h = await home(done, {files: {...planFile("2027-02-01"), ...cardFiles([["p0001", {status: "waiting", waiting_on: "Which price?"}], ["p0002", {status: "waiting", waiting_on: "Which face?"}]])}});
+  const m = await decide(h, now);
+  assert.match(m, /2 posts/); assert.match(m, /Which price\?/); assert.match(m, /Which face\?/);
+});
+test("plan due when the plan ends within 7 days", async () => {
+  assert.match(await decide(await home(done, {files: planFile("2026-12-12")}), now), /goat-plan/);
+  assert.equal(await decide(await home(done, {files: planFile("2027-01-30")}), now), null);
+});
+test("due idea cards offer goat-week", async () => {
+  const h = await home(done, {files: {...planFile("2027-02-01"), ...cardFiles([["p0001", {date: "2026-12-09"}]])}});
+  assert.match(await decide(h, now), /goat-week/);
+});
+test("autonomy asked after 8 approvals", async () => {
+  const st = ["approved", "approved", "approved", "scheduled", "scheduled", "posted", "posted", "approved"];
+  const h = await home(done, {files: {...planFile("2027-02-01"), ...cardFiles(st.map((s, i) => ["p000" + (i + 1), {status: s}]))}});
+  assert.match(await decide(h, now), /on its own|autonomy/);
+});
+test("app update offered after a plugin update", async () => {
+  const f = planFile("2027-02-01");
+  assert.match(await decide(await home({...done, app_url: "x", app_version: "0.9.0"}, {files: f}), now), /goat-studio/);
+  assert.equal(await decide(await home({...done, app_url: "x", app_version: version}, {files: f}), now), null);
+});
+test("unread autopilot report", async () => {
+  const h = await home(done, {files: {...planFile("2027-02-01"), "autopilot/last-run.md": "ran"}});
+  assert.match(await decide(h, now), /autopilot/);
+});
+test("bad state never throws", async () => {
+  for (const p of [true, false]) {
+    const h = await home("{", {profile: p});
+    await decide(h, now);
+    assert.equal(await readFile(join(h, "state.json"), "utf8"), "{");
+  }
+});
