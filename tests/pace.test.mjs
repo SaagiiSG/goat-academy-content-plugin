@@ -33,11 +33,18 @@ test("canUpload: 2 today → none left; cooldown blocks only its event", () => {
   assert.equal(canUpload(cd, "tiktok", now).ok, true);
   assert.equal(canUpload({cooldown_until: {instagram: new Date(now.getTime() - 1).toISOString()}}, "meta", now).ok, true);
 });
+test("canUpload fails closed on an unreadable cooldown", () => {
+  const r = canUpload({cooldown_until: {meta: "garbage"}}, "meta", new Date(2026, 11, 7, 10));
+  assert.equal(r.ok, false); assert.ok(r.reason);
+});
+test("checkPace reports a time that is not HH:MM", () =>
+  assert.ok(checkPace([{date:"2026-12-15", times:{meta:"8pm"}}]).length >= 1));
 test("logUpload uses the local date and does not mutate", () => {
   const st = {mode: "x"};
   const out = logUpload(st, {card: "p0001", event: "meta", publish_at: "2026-12-10T12:30"}, new Date(2026, 11, 7, 23, 30));
   assert.equal(out.upload_log["2026-12-07"].length, 1);
   assert.equal(st.upload_log, undefined);
+  assert.deepEqual(out.upload_log["2026-12-07"][0], {card: "p0001", event: "meta", publish_at: "2026-12-10T12:30"});
 });
 
 const run = (tmp, args) => spawnSync(process.execPath, ["scripts/cards.mjs", ...args], {env:{...process.env, GOAT_HOME:tmp}, encoding:"utf8"});

@@ -21,6 +21,7 @@ export function planSlots({start, weeks = 4, perWeek = 4, events}) {
   for (let w = 0; w < weeks; w++) for (const o of offs) out.push({date: addDays(start, w * 7 + o), times: {...times}});
   return out;
 }
+const validTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 export function checkPace(slots) {
   const byDate = {};
@@ -28,6 +29,8 @@ export function checkPace(slots) {
   const problems = [];
   for (const [date, evs] of Object.entries(byDate).sort()) {
     if (evs.length > MAX_EVENTS_PER_DAY) problems.push(`${date}: нэг өдөр ${evs.length} нийтлэл байна, хамгийн ихдээ ${MAX_EVENTS_PER_DAY}`);
+    const bad = evs.filter(([, v]) => !validTime(v));
+    if (bad.length) { problems.push(`${date}: цаг буруу байна (${bad.map(([e, v]) => `${e} "${v}"`).join(", ")}), HH:MM хэлбэртэй байх ёстой`); continue; }
     const t = evs.map(([, v]) => mins(v)).sort((a, b) => a - b);
     for (let i = 1; i < t.length; i++)
       if (t[i] - t[i - 1] < MIN_GAP_HOURS * 60) problems.push(`${date}: нийтлэлийн завсар ${MIN_GAP_HOURS} цагаас бага байна`);
@@ -35,9 +38,11 @@ export function checkPace(slots) {
   return problems;
 }
 export function canUpload(state, event, now = new Date()) {
-  const left = MAX_UPLOADS_PER_DAY - (state.upload_log?.[localToday(now)]?.length ?? 0);
+  const left = Math.max(0, MAX_UPLOADS_PER_DAY - (state.upload_log?.[localToday(now)]?.length ?? 0));
   const cd = state.cooldown_until ?? {};
   const keys = event === "meta" ? ["meta", "instagram", "facebook"] : [event];
+  const bad = keys.find(k => cd[k] && isNaN(new Date(cd[k])));
+  if (bad) return {ok: false, left, reason: `${bad} хүлээлтийн цагийг уншиж чадсангүй (${cd[bad]})`};
   const blocked = keys.find(k => cd[k] && new Date(cd[k]) > now);
   if (blocked) return {ok: false, left, reason: `${blocked} 48 цагийн хүлээлтэд байна (${cd[blocked]} хүртэл)`};
   if (left <= 0) return {ok: false, left: 0, reason: `өнөөдөр ${MAX_UPLOADS_PER_DAY} upload хийсэн`};
@@ -45,5 +50,5 @@ export function canUpload(state, event, now = new Date()) {
 }
 export function logUpload(state, {card, event, publish_at}, now = new Date()) {
   const day = localToday(now);
-  return {...state, upload_log: {...state.upload_log, [day]: [...(state.upload_log?.[day] ?? []), {card, event, publish_at, at: now.toISOString()}]}};
+  return {...state, upload_log: {...state.upload_log, [day]: [...(state.upload_log?.[day] ?? []), {card, event, publish_at}]}};
 }
