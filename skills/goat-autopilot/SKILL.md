@@ -49,6 +49,11 @@ Walk them through, one at a time, waiting for "болсон":
 
 ### A2. Create the scheduled task
 
+**First check for an existing one.** If `state.json` already has `autopilot`, or a scheduled task
+named `GOAT Autopilot` already exists (look in Code tab → Scheduled, or list tasks if you can),
+**reuse it: do not create another.** Confirm its time with the member, change it only if they
+ask, make sure `state.json` `autopilot` matches it, and stop here. Otherwise:
+
 Pick a daily time the computer is usually on (ask; default 09:00). Then create a **local**
 desktop scheduled task:
 - Name: `GOAT Autopilot`

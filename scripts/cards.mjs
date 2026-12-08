@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { newCard, applyStatus, changeMedia, boardSummary, markUploaded, moveCard } from "./lib/card-core.mjs";
-import { planSlots, checkPace, canUpload, logUpload } from "./lib/pace.mjs";
+import { SETUP_STEPS, newCard, applyStatus, changeMedia, boardSummary, markUploaded, moveCard } from "./lib/card-core.mjs";
+import { planSlots, checkPace, canUpload, logUpload, localToday } from "./lib/pace.mjs";
 
 export const GOAT_HOME = process.env.GOAT_HOME || join(homedir(), ".goat-academy");
 // Resolve per call so tests/app can pass a home; default is GOAT_HOME.
@@ -64,6 +64,7 @@ function opts(argv) {
   const o = {}, pos = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--json") o.json = true;
+    else if (argv[i] === "--skipped") o.skipped = true;
     else if (argv[i].startsWith("--")) {
       const v = argv[++i];
       if (v === undefined || v.startsWith("--")) throw new Error(`${argv[i - 1]} needs a value`);
@@ -134,7 +135,13 @@ async function main(argv) {
     await updateCard(id, home, c => markUploaded(c, event, publishAt, {by: o.by, now}));
     // Card first: if it throws, the log gets no entry.
     await writeState({upload_log: logUpload(await readState(home), {card: id, event, publish_at: publishAt}, now).upload_log}, home);
-  } else throw new Error("usage: cards.mjs new|set|media|list|board|move|plan-slots|check-pace|can-upload|uploaded");
+  } else if (cmd === "step") {
+    const key = pos[0];
+    if (!SETUP_STEPS.includes(key)) throw new Error(`usage: step <${SETUP_STEPS.join("|")}> [--skipped]`);
+    const prev = (await readState(home)).setup_steps ?? {};
+    await writeState({setup_steps: {...prev, [key]: o.skipped ? "skipped" : localToday(now)}}, home);
+    console.log(`${key} ${o.skipped ? "skipped" : "done"}`);
+  } else throw new Error("usage: cards.mjs new|step|set|media|list|board|move|plan-slots|check-pace|can-upload|uploaded");
 }
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };

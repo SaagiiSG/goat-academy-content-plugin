@@ -7,9 +7,10 @@ import { join, dirname } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { readCards, readState, writeState } from "../scripts/cards.mjs";
+import { SETUP_STEPS } from "../scripts/lib/card-core.mjs";
 import { localToday, addDays } from "../scripts/lib/pace.mjs";
 
-export const SETUP_STEPS = ["business", "logins", "tools", "app", "finder", "plan", "week1", "autopilot"];
+export { SETUP_STEPS };
 const MAX_GUIDED_SESSIONS = 3;
 const exists = p => stat(p).then(() => true, () => false);
 const pluginJson = join(dirname(fileURLToPath(import.meta.url)), "..", ".claude-plugin", "plugin.json");
@@ -22,7 +23,7 @@ async function firstSession(home, state) {
     return "This is the member's FIRST session since installing the GOAT Academy content studio plugin. " +
       "Before anything else, greet them warmly in Mongolian (2-3 sentences: it researches viral formats, " +
       "makes their posts and schedules them on Instagram and TikTok) and invite them to start /goat-setup. " +
-      "Describe the first sitting: about 15 minutes to a 4-week plan and a finished first week. " +
+      "Describe the first sitting: about an hour to a 4-week plan and a finished first week. " +
       "If they agree, invoke goat-setup.";
   return `This is session ${count} of ${MAX_GUIDED_SESSIONS} since the member installed the GOAT Academy plugin, ` +
     "and setup is not started. In your first reply add ONE short Mongolian line saying /goat-setup starts it. " +

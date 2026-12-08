@@ -1,3 +1,4 @@
+export const SETUP_STEPS = ["business", "logins", "tools", "app", "finder", "plan", "week1", "autopilot"];
 export const STATUSES = ["idea","draft","waiting","approved","scheduled","posted","skipped","failed"];
 export const TRANSITIONS = {
   idea: ["draft","waiting","skipped"],

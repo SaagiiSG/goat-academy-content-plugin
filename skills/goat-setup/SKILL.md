@@ -18,6 +18,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/WORKSPACE.md` first (folder, `profile.md` headings, 
 Goal of the sitting: a **4-week plan on the board** and **week 1 made, approved and uploading**.
 
 Rules:
+- Shell commands run in Claude's Bash tool, which is Git Bash on Windows: use the bash lines as written.
 - Everything the member sees is Mongolian, plain spoken words. Marketing words (hook, avatar,
   angle, offer, CTA, Business Suite) stay English. Explain a technical term once.
 - **One step at a time, one question at a time.** Run commands yourself; the member approves.
@@ -37,14 +38,15 @@ The steps, in order, are the keys of `state.json` `setup_steps`:
 
 - **Before each step**, read `~/.goat-academy/state.json`. If the step's key in `setup_steps` already has a
   value (a date, or `"skipped"`), skip that step silently and redo nothing.
-- **Right after a step finishes** (or the member declines it, then `"skipped"`), record it.
-  Read the file first, change only the step's key in `setup_steps`, keep every other key:
+- **Right after a step finishes** (or the member declines it, then `--skipped`), record it with
+  the card tool. It sets today's date (or `"skipped"`) and keeps every other `setup_steps` entry and
+  every other state key; an unknown step name exits 1:
 
 ```bash
-node -e 'const fs=require("fs"),os=require("os"),p=os.homedir()+"/.goat-academy/state.json";let s={};try{s=JSON.parse(fs.readFileSync(p,"utf8"))}catch{}const d=new Date(),n=x=>String(x).padStart(2,"0");s.setup_steps={...(s.setup_steps||{}),[process.argv[1]]:process.argv[2]||d.getFullYear()+"-"+n(d.getMonth()+1)+"-"+n(d.getDate())};fs.writeFileSync(p+".tmp",JSON.stringify(s,null,2));fs.renameSync(p+".tmp",p)' <step> [skipped]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step <key> [--skipped]
 ```
 
-  (Use this for `business`, `logins`, `tools`, `app`, `finder`, `plan`, `week1`, `autopilot`.)
+  Keys: `business`, `logins`, `tools`, `app`, `finder`, `plan`, `week1`, `autopilot`.
 - Other state keys (`platforms`, handles, `upload_browser`, `cooldown_until`, ...) are changed the
   same way: read, change only that key, write.
 - The session hook uses the same keys: it offers to continue at the first step with no key.
@@ -52,6 +54,27 @@ node -e 'const fs=require("fs"),os=require("os"),p=os.homedir()+"/.goat-academy/
 - If the member says they hit a limit, or you see one coming: finish the step you are in if it is
   short, record it, and say in Mongolian that everything is saved and `/goat-setup` continues
   exactly there.
+
+## Scan check (used by Step 3 and Step 5)
+
+All of setup's finder files live in ONE folder that belongs to setup only:
+`~/.goat-academy/research/finder-setup/` (create it). It holds `raw-<platform>.json`,
+`raw-<platform>.started`, and `scored-<platform>.json`. Files there from an earlier run of setup are
+this sitting's own; never mix them with another run's files, and never put another run's files there.
+
+Per platform (`tiktok`, `instagram`), take the first rule that matches:
+1. `raw-<platform>.json` exists and is valid JSON: **done.** Do not launch.
+2. A scan for that platform is running (Mac/Git Bash `pgrep -f "free_fetch.py scan <platform>"`;
+   Windows `Get-CimInstance Win32_Process | ? CommandLine -like '*free_fetch.py scan <platform>*'`):
+   **wait.** Do not launch.
+3. `state.json` `cooldown_until.<platform>` is in the future: **skip** this platform; tell the member
+   in one line.
+4. `raw-<platform>.started` exists, no raw file, nothing running: the scan died mid-run, maybe at a
+   block. **Fail closed.** Write `cooldown_until.<platform>` = the `.started` file's time + 48 h
+   (read its modified time), skip this platform for this sitting, and tell the member in Mongolian
+   that this platform's research paused for 48 hours. Pace is never relaxed; do not retry.
+5. Otherwise: **launch** (`touch raw-<platform>.started` right before it) and never start a second
+   scan of that platform in this run.
 
 ## Step 0: Where are we
 
@@ -174,19 +197,18 @@ while it runs.
    `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`).
    Check `uv --version` (the member may need to reopen the terminal).
 2. **Start the finder now** with `goat-viral-format` in machine mode (no Step 1 questions; it reads
-   `profile.md`). Run only the part up to and including the background scans:
+   `profile.md`). First apply the **Scan check** to both platforms. Only a platform that reaches
+   rule 5 (launch) is discovered and scanned; if none does, skip this item. For those platforms run
+   only the part up to and including the background scans:
    - niches (Step 2: worldwide niches first, then Mongolia; show the one line);
    - discovery by WebSearch with `allowed_domains`, both passes (Step 3a), handles only from search
      result URLs;
    - **ONE `free_fetch.py scan` per platform**, in the background (`run_in_background: true`):
-     TikTok `--max-accounts 25`, Instagram `--max-accounts 17`, output
-     `~/.goat-academy/raw-tiktok.json` and `~/.goat-academy/raw-instagram.json`.
-   - **Before each scan:** if `state.json` `cooldown_until.<platform>` is in the future, do not
-     scan that platform (tell the member in one line). Otherwise `touch
-     ~/.goat-academy/raw-<platform>.started` right before launching, so a later session knows it
-     was launched.
-   - Never start a second scan of the same platform in this run. After a `stopped` line, write
-     `cooldown_until.<platform>` (+48 h) at once, as goat-viral-format says.
+     TikTok `--max-accounts 25`, Instagram `--max-accounts 17`, `--out` into
+     `~/.goat-academy/research/finder-setup/raw-<platform>.json` (and `.started` as the Scan check
+     says).
+   - After a `stopped` line, write `cooldown_until.<platform>` (+48 h) at once, as goat-viral-format
+     says.
 3. Scoring, cover reading and the report wait for Step 5. Do not wait for the scans here.
 
 ### 3b. While the scans run: what the profile needs
@@ -259,18 +281,12 @@ goat-studio's install step 5; do not publish again.
 Finish what `goat-viral-format` started in Step 3. **Never scan a platform twice in this run and
 never during its cooldown.**
 
-1. For each platform (`tiktok`, `instagram`), look at the scratch output in `~/.goat-academy/`:
-   - `raw-<platform>.json` exists and is valid JSON: the scan is done. Go to scoring.
-   - Missing, and `state.json` `cooldown_until.<platform>` is in the future: do not scan; use what
-     the other platform gave and say so in one line.
-   - Missing, and a scan is still running (Mac `pgrep -f "free_fetch.py scan <platform>"`; Windows
-     `Get-CimInstance Win32_Process | ? CommandLine -like '*free_fetch.py scan <platform>*'`):
-     wait for it and tell the member (one line) what you are waiting for.
-   - Missing, no running scan (the member came back after a usage-limit break and the scan died
-     with the session), and no cooldown: **re-run only this platform, once**, with the same handle
-     list and caps as Step 3 (TikTok 25, Instagram 17). If the discovery list is gone, redo only
-     the discovery for that platform. A platform whose `raw` file exists is never re-scanned.
-2. Run the rest of `goat-viral-format`: score (`score.js` per platform), read the covers
+1. Apply the **Scan check** to each platform. A platform at rule 1 is ready for scoring; at rule 2,
+   wait for it (one line to the member saying what you wait for); at rule 3 or 4, use what the other
+   platform gave and say so. A platform at rule 5 that was never launched (step 3 was cut short) is
+   launched once now, with discovery for that platform only. A platform with a `raw` file is never
+   re-scanned.
+2. Run the rest of `goat-viral-format`: score (`score.js` per platform, `--out` into `~/.goat-academy/research/finder-setup/scored-<platform>.json`), read the covers
    (`thumb`, at most 20), extract formats (Step 4), write `formats.md` and `formats.json`, **seed
    the idea bank** (at least 10 `new` ideas, `Source: finder <date>`), and set `last_formats_run`.
    Handle a `stopped` result exactly as that skill says (cooldown first, then continue with what

@@ -33,6 +33,11 @@ Today's local date and tomorrow:
 node -e "const d=new Date();d.setDate(d.getDate()+1);const p=n=>String(n).padStart(2,'0');console.log(d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()))"
 ```
 
+- **Unfinished plan first (resume).** The plan file is written last (Step 7). Run
+  `cards.mjs list --json` and look at each card's `plan`. If any card has a `plan` id with no
+  matching `plan/<id>.json`, that plan was started and interrupted (for example by a usage limit).
+  **Resume it: `start` = that id** (the first such id if several), and skip the rest of this step's
+  start-date rules. Never begin a second plan while one is unfinished.
 - No file in `plan/`: `start` = tomorrow (member's local date).
 - Otherwise: `start` = the day after the latest plan's `end`. If that is already in the past, use
   tomorrow instead.
@@ -82,6 +87,11 @@ From face or faceless and the AI budget in `profile.md`: default 2 video + 2 car
   posts are not confirmed, make that slot a video.
 
 ## Step 5: Create the cards
+
+**Resuming:** first list the cards of this plan (`cards.mjs list --plan <id>`). Create only the
+slots whose `date` has no card from this plan yet; never a second card for a date that already has
+one. An idea already marked `used` for one of those cards is not picked again. The plan file is
+still written last (Step 7).
 
 For each slot write a temp JSON file and run `new`:
 

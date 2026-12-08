@@ -97,3 +97,18 @@ test("move changes the date, refuses a full day and an uploaded card", () => {
     assert.equal(up.status, 1); assert.match(up.stderr, /nothing uploaded yet/);
   } finally { rmSync(tmp, {recursive:true, force:true}); }
 });
+
+test("step records setup steps, keeps other keys, rejects unknown keys", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "goat-"));
+  try {
+    writeFileSync(join(tmp, "state.json"), JSON.stringify({mode: "learning"}));
+    assert.equal(run(tmp, ["step", "business"]).status, 0);
+    assert.equal(run(tmp, ["step", "logins", "--skipped"]).status, 0);
+    const s = JSON.parse(readFileSync(join(tmp, "state.json"), "utf8"));
+    assert.equal(s.mode, "learning");
+    assert.match(s.setup_steps.business, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(s.setup_steps.logins, "skipped");
+    const bad = run(tmp, ["step", "bogus"]);
+    assert.equal(bad.status, 1);
+  } finally { rmSync(tmp, {recursive:true, force:true}); }
+});
