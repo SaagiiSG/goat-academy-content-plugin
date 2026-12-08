@@ -1,4 +1,23 @@
-// The Dock icon: an ink tile, a paper "G" and one orange dot, drawn at 256 px.
+// The Dock icon: a pixel goat (horns, ears, beard) on an ink tile, drawn at 256 px.
+const ART = [
+  ".PP..........PP.",
+  "..PP........PP..",
+  "...PP......PP...",
+  "...XXXXXXXXXX...",
+  "XXXXXXXXXXXXXXXX",
+  "XX.XEEXXXXEEX.XX",
+  "X..XXXXXXXXXX..X",
+  "....XXXXXXXX....",
+  ".....XXXXXX.....",
+  ".....XXXXXX.....",
+  "......PPPP......",
+  "......PPPg......",
+  ".......PPg......",
+  ".......Pg.......",
+  "........P.......",
+]
+const COLORS: Record<string, string> = { X: "#D8431E", E: "#1D1F27", P: "#F3F1EC", g: "#6B6860" }
+
 export function drawIcon(): string {
   const c = document.createElement("canvas")
   c.width = c.height = 256
@@ -7,14 +26,12 @@ export function drawIcon(): string {
   g.beginPath()
   g.roundRect(20, 20, 216, 216, 48)
   g.fill()
-  g.fillStyle = "#F3F1EC"
-  g.font = '800 150px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
-  g.textAlign = "center"
-  g.textBaseline = "alphabetic"
-  g.fillText("G", 120, 182)
-  g.fillStyle = "#D8431E"
-  g.beginPath()
-  g.arc(188, 172, 14, 0, Math.PI * 2)
-  g.fill()
+  // 10 px cells on whole-pixel offsets, so every edge stays crisp.
+  const s = 10, x0 = 128 - ART[0].length * s / 2, y0 = Math.round(128 - ART.length * s / 2)
+  ART.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === ".") return
+    g.fillStyle = COLORS[ch]
+    g.fillRect(x0 + x * s, y0 + y * s, s, s)
+  }))
   return c.toDataURL("image/png")
 }
