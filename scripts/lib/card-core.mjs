@@ -47,6 +47,8 @@ export function applyStatus(card, to, {by, now, note, waitingOn, expectedFrom}) 
 }
 
 export function markUploaded(card, event, publishAt, {by, now}) {
+  if (!(event in card.uploaded)) throw new Error(`unknown event ${event}`);
+  if (!publishAt) throw new Error("publishAt needed");
   const c = {...card, uploaded: {...card.uploaded, [event]: publishAt}, history: [...card.history, historyLine(now, by, card.status, card.status, `uploaded ${event} ${publishAt}`)]};
   return card.status === "approved" && Object.values(c.uploaded).every(Boolean)
     ? applyStatus(c, "scheduled", {by, now}) : c;

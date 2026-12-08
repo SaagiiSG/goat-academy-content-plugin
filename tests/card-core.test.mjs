@@ -52,3 +52,9 @@ test("columnOf, constants", () => {
   assert.equal(STATUSES.length, 8); assert.deepEqual(TRANSITIONS.posted, []); assert.equal(COLUMNS.length, 6);
   assert.equal(historyLine(now, "a", "x", "y"), "2026-12-07 14:03 · a · x → y");
 });
+
+test("markUploaded rejects unknown event and empty publishAt", () => {
+  const c = newCard({platforms:["tiktok"]},{id:"p1",by:"c",now});
+  assert.throws(() => markUploaded(c, "meta", "x", {by:"c",now}), /unknown event meta/);
+  assert.throws(() => markUploaded(c, "tiktok", "", {by:"c",now}), /publishAt needed/);
+});

@@ -1,4 +1,5 @@
 import { readFile, writeFile, rename, mkdir, readdir } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -9,7 +10,7 @@ export const GOAT_HOME = process.env.GOAT_HOME || join(homedir(), ".goat-academy
 const postsDir = home => join(home, "posts");
 
 export async function writeJsonAtomic(file, obj) {
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(tmp, JSON.stringify(obj, null, 2) + "\n");
   await rename(tmp, file);
 }
@@ -36,7 +37,21 @@ export async function nextId(home = GOAT_HOME) {
   return "p" + String(max + 1).padStart(4, "0");
 }
 export async function readState(home = GOAT_HOME) {
-  try { return JSON.parse(await readFile(join(home, "state.json"), "utf8")); } catch { return {}; }
+  let txt;
+  try { txt = await readFile(join(home, "state.json"), "utf8"); }
+  catch (e) { if (e.code === "ENOENT") return {}; throw new Error(`state.json unreadable: ${e.message}`); }
+  try { return JSON.parse(txt); } catch (e) { throw new Error(`state.json unreadable: ${e.message}`); }
+}
+// Re-reads card.json just before the rename; refuses if status/history moved since `before` was read.
+export async function updateCard(id, home, change, expectedFrom, beforeWrite) {
+  const before = await readCard(id, home);
+  const next = change(before);
+  if (beforeWrite) await beforeWrite();
+  const now = await readCard(id, home);
+  if (now.status !== before.status || now.history.length !== before.history.length)
+    throw new Error(`stale: card is ${now.status}, expected ${expectedFrom ?? before.status}`);
+  await writeCard(next, home);
+  return next;
 }
 export async function writeState(state, home = GOAT_HOME) {
   await mkdir(home, {recursive: true});
@@ -47,7 +62,11 @@ function opts(argv) {
   const o = {}, pos = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--json") o.json = true;
-    else if (argv[i].startsWith("--")) o[argv[i].slice(2)] = argv[++i];
+    else if (argv[i].startsWith("--")) {
+      const v = argv[++i];
+      if (v === undefined || v.startsWith("--")) throw new Error(`${argv[i - 1]} needs a value`);
+      o[argv[i - 1].slice(2)] = v;
+    }
     else pos.push(argv[i]);
   }
   return {o, pos};
@@ -66,7 +85,7 @@ async function main(argv) {
   } else if (cmd === "set") {
     const [id, to] = pos;
     if (!id || !to || !o.by) throw new Error("usage: set <id> <status> --by <who> [--note t] [--waiting-on t] [--expect s]");
-    await writeCard(applyStatus(await readCard(id, home), to, {by: o.by, now, note: o.note, waitingOn: o["waiting-on"], expectedFrom: o.expect}), home);
+    await updateCard(id, home, c => applyStatus(c, to, {by: o.by, now, note: o.note, waitingOn: o["waiting-on"], expectedFrom: o.expect}), o.expect);
   } else if (cmd === "list") {
     let cards = await readCards(home);
     if (o.status) cards = cards.filter(c => o.status.split(",").includes(c.status));
