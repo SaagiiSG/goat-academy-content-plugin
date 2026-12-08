@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, existsSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { rename } from "node:fs/promises";
 
 const run = (tmp, args, input) => spawnSync(process.execPath, ["scripts/cards.mjs", ...args], {env:{...process.env, GOAT_HOME:tmp}, input, encoding:"utf8"});
 const walk = (d) => readdirSync(d, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
@@ -264,4 +265,31 @@ test("writeJsonAtomic retries a busy rename, then gives up and leaves no tmp", a
     assert.equal(calls, 4);
     assert.deepEqual(walk(tmp).filter(p => p.endsWith(".tmp")), []);
   } finally { mock.restoreAll(); syncBuiltinESMExports(); rmSync(tmp, {recursive:true, force:true}); }
+});
+
+test("a second uploaded for the same event exits 1 and changes nothing", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "goat-"));
+  try {
+    const id = mkApproved(tmp);
+    assert.equal(run(tmp, ["uploaded", id, "meta", `${day(3)}T12:30`, "--by", "claude"]).status, 0);
+    const log = readFileSync(join(tmp, "state.json"), "utf8"), card = readFileSync(join(tmp, "posts", id, "card.json"), "utf8");
+    const r = run(tmp, ["uploaded", id, "meta", `${day(3)}T13:00`, "--by", "claude"]);
+    assert.equal(r.status, 1); assert.match(r.stderr, /meta is already uploaded/);
+    assert.equal(readFileSync(join(tmp, "state.json"), "utf8"), log);
+    assert.equal(readFileSync(join(tmp, "posts", id, "card.json"), "utf8"), card);
+  } finally { rmSync(tmp, {recursive:true, force:true}); }
+});
+
+test("a rename retry re-checks staleness and does not overwrite", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "goat-"));
+  try {
+    const id = mkApproved(tmp), file = join(tmp, "posts", id, "card.json");
+    const before = await readCard(id, tmp);
+    const check = async () => { if ((await readCard(id, tmp)).history.length !== before.history.length) throw new Error("stale: card moved"); };
+    let n = 0;
+    const flaky = async (a, b) => { if (!n++) { await writeCard({...before, history: [...before.history, "x"]}, tmp); throw Object.assign(new Error("locked"), {code: "EPERM"}); } return rename(a, b); };
+    await assert.rejects(writeJsonAtomic(file, {...before, hook_a: "mine"}, check, flaky), /stale/);
+    assert.equal((await readCard(id, tmp)).hook_a, before.hook_a);
+    assert.deepEqual(walk(tmp).filter(p => p.endsWith(".tmp")), []);
+  } finally { rmSync(tmp, {recursive:true, force:true}); }
 });

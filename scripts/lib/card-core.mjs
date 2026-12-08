@@ -71,6 +71,7 @@ export function changeMedia(card, media, platforms, {by, now, note}) {
 
 export function markUploaded(card, event, publishAt, {by, now}) {
   if (!(event in card.uploaded)) throw new Error(`unknown event ${event}`);
+  if (card.uploaded[event]) throw new Error(`${event} is already uploaded`);
   if (!publishAt) throw new Error("publishAt needed");
   if (card.status !== "approved") throw new Error("uploaded needs an approved card");
   const c = {...card, uploaded: {...card.uploaded, [event]: publishAt}, history: [...card.history, historyLine(now, by, card.status, card.status, `uploaded ${event} ${publishAt}`)]};

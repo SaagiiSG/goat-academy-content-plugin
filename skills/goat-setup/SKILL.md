@@ -85,8 +85,8 @@ Per platform (`tiktok`, `instagram`), take the first rule that matches:
 node --version
 ```
 
-- `v20` or newer: go on.
-- Not found, or older than `v20`: say in Mongolian in one line «Студийн туслах программууд Node.js
+- `v22` or newer: go on.
+- Not found, or older than `v22`: say in Mongolian in one line «Студийн туслах программууд Node.js
   дээр ажилладаг тул эхлээд үүнийг суулгая», then install **Node 22 LTS** with the member's OK, the
   way step 3 installs `uv`:
   - Mac with Homebrew (`brew --version` works):
@@ -97,7 +97,7 @@ node --version
   desktop app and types `/goat-setup`; nothing is recorded yet, so it starts here again.
 
 ```bash
-mkdir -p ~/.goat-academy/inbox ~/.goat-academy/sources ~/.goat-academy/plan && cat ~/.goat-academy/state.json 2>/dev/null; ls ~/.goat-academy
+mkdir -p ~/.goat-academy/sources ~/.goat-academy/plan && cat ~/.goat-academy/state.json 2>/dev/null; ls ~/.goat-academy
 ```
 
 - `setup_done: true` **and** every `setup_steps` key present: setup is finished. Ask what they

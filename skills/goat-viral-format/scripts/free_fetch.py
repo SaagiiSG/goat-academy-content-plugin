@@ -74,6 +74,8 @@ def scan_tiktok(username, limit):
     except Exception as e:
         if is_block_error(e):
             raise Blocked(str(e)[:200])
+        if "Unable to extract secondary user ID" in str(e):  # private, missing or embed-closed: not a block
+            raise NotFound(username)
         raise
     finally:
         tiktok.TikTokBaseIE._parse_aweme_video_web = orig

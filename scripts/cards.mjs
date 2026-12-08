@@ -11,14 +11,14 @@ export const GOAT_HOME = process.env.GOAT_HOME || join(homedir(), ".goat-academy
 // Resolve per call so tests/app can pass a home; default is GOAT_HOME.
 const postsDir = home => join(home, "posts");
 
-// Writes a unique tmp file, runs `check` (throw to refuse), then renames. A refused or failed write removes its own tmp.
-export async function writeJsonAtomic(file, obj, check) {
+// Writes a unique tmp file, runs `check` (throw to refuse) before every rename attempt, then renames. A refused or failed write removes its own tmp.
+export async function writeJsonAtomic(file, obj, check, rn = rename) {
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(tmp, JSON.stringify(obj, null, 2) + "\n");
   try {
-    if (check) await check();
     for (let i = 0; ; i++) {
-      try { await rename(tmp, file); break; }
+      if (check) await check(); // again before each retry: the card may have moved while we waited
+      try { await rn(tmp, file); break; }
       catch (e) { // Windows: an antivirus scan or the app reading the file locks it for a moment
         if (i >= 3 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e;
         await new Promise(r => setTimeout(r, 100));

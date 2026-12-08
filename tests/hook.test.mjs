@@ -68,21 +68,35 @@ test("autonomy asked after 8 approvals, pointing at goat-make", async () => {
 });
 test("approved cards with an open upload offer goat-schedule, only after setup", async () => {
   const files = {...planFile("2027-02-01"), ...cardFiles([
-    ["p0001", {status: "approved", uploaded: {meta: null, tiktok: "2026-12-08T20:00"}}],
-    ["p0002", {status: "approved", uploaded: {meta: null}}],
+    ["p0001", {status: "approved", date: "2026-12-09", uploaded: {meta: null, tiktok: "2026-12-08T20:00"}}],
+    ["p0002", {status: "approved", date: "2026-12-09", uploaded: {meta: null}}],
     ["p0003", {status: "approved", uploaded: {meta: "2026-12-09T12:30"}}],
     ["p0004", {status: "scheduled", uploaded: {meta: null}}]])};
   assert.match(await decide(await home(done, {files}), now), /2 approved posts wait for upload[\s\S]*\/goat-schedule/);
   assert.doesNotMatch(await decide(await home({setup_steps: {business: "x"}}, {files}), now), /goat-schedule/);
 });
 test("a stop inside step 1 resumes and does not use up a guided session", async () => {
-  for (const opts of [{files: {"sources/chat-memory.md": "x"}}, {state: {setup_steps: {business: null}}}]) {
-    const h = await home(opts.state, {profile: false, files: opts.files ?? {}});
-    const m = await decide(h, now);
-    assert.match(m, /continue \/goat-setup/); assert.doesNotMatch(m, /not started|FIRST/);
-    const st = JSON.parse(await readFile(join(h, "state.json"), "utf8").catch(() => "{}"));
-    assert.equal(st.guided_sessions, undefined);
+  const h = await home(undefined, {profile: false, files: {"sources/chat-memory.md": "x"}});
+  const m = await decide(h, now);
+  assert.match(m, /continue \/goat-setup/); assert.match(m, /If the member declines, don't push/); assert.doesNotMatch(m, /not started|FIRST/);
+  const st = JSON.parse(await readFile(join(h, "state.json"), "utf8").catch(() => "{}"));
+  assert.equal(st.guided_sessions, undefined);
+});
+test("an empty sources folder or a lone setup_steps.app is not a resume: rule 1, counted", async () => {
+  for (const [state, mk] of [[undefined, true], [{setup_steps: {app: "skipped"}}, false]]) {
+    const h = await home(state, {profile: false});
+    if (mk) await mkdir(join(h, "sources"));
+    assert.match(await decide(h, now), /FIRST/);
+    assert.equal(JSON.parse(await readFile(join(h, "state.json"), "utf8")).guided_sessions, 1);
   }
+});
+test("the upload nudge needs an event that can upload now", async () => {
+  const f = planFile("2027-02-01");
+  const near = (d, extra = {}) => ({...f, ...cardFiles([["p0001", {status: "approved", date: d, uploaded: {meta: null}}]])});
+  assert.match(await decide(await home(done, {files: near("2026-12-17")}), now), /\/goat-schedule/); // today + 10, inclusive
+  assert.doesNotMatch(await decide(await home(done, {files: near("2026-12-27")}) , now) ?? "", /goat-schedule/);
+  const log = {"2026-12-07": [{card: "x", event: "tiktok"}, {card: "y", event: "meta"}]};
+  assert.doesNotMatch(await decide(await home({...done, upload_log: log}, {files: near("2026-12-08")}), now) ?? "", /goat-schedule/);
 });
 test("app update offered after a plugin update", async () => {
   const f = planFile("2027-02-01");

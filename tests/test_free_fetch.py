@@ -1,7 +1,7 @@
-import os, sys, unittest
+import os, sys, types, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "skills", "goat-viral-format", "scripts"))
-from free_fetch import _post, is_block_error, scan, tiktok_followers
+from free_fetch import _post, is_block_error, scan, scan_tiktok, tiktok_followers
 from ig_reels import Blocked, NotFound
 
 NOSLEEP = lambda s: None
@@ -91,6 +91,28 @@ class FreeFetch(unittest.TestCase):
         self.assertEqual([a["account"] for a in r["accounts"]], ["c"])
         self.assertIsNone(r["accounts"][0]["followers"])
         self.assertIsNone(r["stopped"])
+
+    def test_tiktok_unreadable_account_is_not_found_not_a_block(self):
+        class Y:  # stands in for yt_dlp.YoutubeDL
+            def __init__(self, *a, **k): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def extract_info(self, *a, **k): raise Exception("ERROR: [TikTok] x: Unable to extract secondary user ID")
+        mods = {"yt_dlp": types.ModuleType("yt_dlp"), "yt_dlp.extractor": types.ModuleType("yt_dlp.extractor"),
+                "yt_dlp.extractor.tiktok": types.ModuleType("yt_dlp.extractor.tiktok")}
+        mods["yt_dlp"].YoutubeDL = Y
+        mods["yt_dlp"].extractor = mods["yt_dlp.extractor"]
+        mods["yt_dlp.extractor"].tiktok = mods["yt_dlp.extractor.tiktok"]
+        mods["yt_dlp.extractor.tiktok"].TikTokBaseIE = type("B", (), {"_parse_aweme_video_web": lambda self, d: d})
+        saved = {k: sys.modules.get(k) for k in mods}
+        sys.modules.update(mods)
+        try:
+            r = scan("tiktok", ["a", "b", "c", "d"], scanner=scan_tiktok, sleep=NOSLEEP)
+        finally:
+            for k, v in saved.items():
+                sys.modules.pop(k) if v is None else sys.modules.__setitem__(k, v)
+        self.assertIsNone(r["stopped"])
+        self.assertEqual([e["account"] for e in r["errors"]], ["a", "b", "c", "d"])
 
 
 if __name__ == "__main__":

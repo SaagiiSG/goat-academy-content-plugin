@@ -132,3 +132,11 @@ test("moveCard refuses a past or impossible date", () => {
   for (const d of ["2026-12-07", "2026-12-01"]) assert.throws(() => moveCard(c, d, {by:"c",now}), /move needs a future date/);
   for (const d of ["2027-02-31", "2027-13-01", "13/12"]) assert.throws(() => moveCard(c, d, {by:"c",now}), /bad date/);
 });
+
+test("markUploaded refuses an event that is already uploaded", () => {
+  const now = new Date();
+  let c = newCard({platforms:["instagram","tiktok"], media:"carousel"}, {id:"p1", by:"c", now});
+  c = applyStatus(applyStatus(c, "draft", {by:"c", now}), "approved", {by:"c", now});
+  c = markUploaded(c, "meta", "2026-12-10T12:30", {by:"c", now});
+  assert.throws(() => markUploaded(c, "meta", "2026-12-11T12:30", {by:"c", now}), /meta is already uploaded/);
+});
