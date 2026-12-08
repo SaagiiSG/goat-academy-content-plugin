@@ -1,108 +1,72 @@
 ---
 name: goat-week
 description: >
-  GOAT Content Machine — долоо хоногийн контентыг эхнээс нь дуустал хийдэг гол skill.
-  Вирал формат шинэчлэх → санаа сонгох → скрипт, caption бичих → видео (AI дуу хоолой,
-  анимэйшн) ба carousel бүтээх → гишүүнд үзүүлж батлуулах (эхний 2 долоо хоног) →
-  TikTok Studio, Meta Business Suite-д товлож тавих → тайлан. Use when the user types
-  /goat-week, /долоо-хоног, /контент-машин, or says "энэ долоо хоногийн контентоо хий",
-  "машинаа ажиллуул", "дараагийн долоо хоногийн пост", "контент бэлд", "run my content
-  machine", or when the GOAT session hook says a new week is due.
+  GOAT Content Machine-ийн товчлол. Төлөвлөгөө, бүтээх, товлох гурван ажлыг дараалан ажиллуулж,
+  дараагийн 7 хоногийн контентыг эхнээс нь дуустал хийнэ: самбар шинэчлэх → санаа сонгох →
+  скрипт, caption бичих → видео (AI дуу хоолой, анимэйшн) ба carousel бүтээх → гишүүнд үзүүлж
+  батлуулах (эхний 8 пост) → TikTok Studio, Meta Business Suite-д товлож тавих → тайлан. Use
+  when the user types /goat-week, /долоо-хоног, /контент-машин, or says "энэ долоо хоногийн
+  контентоо хий", "машинаа ажиллуул", "дараагийн долоо хоногийн пост", "контент бэлд", "run my
+  content machine", or when the GOAT session hook says a new week is due.
 ---
 
-# GOAT Week — долоо хоногийн контент машин
+# GOAT Week: долоо хоногийн товчлол
 
-Read `WORKSPACE.md` (plugin root) first: folders, `state.json`, modes, browser rules.
+Read `WORKSPACE.md` (plugin root) first: card shape, modes, pace limits.
 
-Before starting, check `state.json`. If `setup_done` is not true, run `goat-setup` instead.
-Create this week's folder `~/.goat-academy/weeks/<YYYY>-W<NN>/` (ISO week of the first
-posting day; if today is Fri–Sun, plan next week).
+This skill makes no content itself. It runs three job skills in order. Everything said to the
+member is in Mongolian, in plain spoken words; marketing words (hook, CTA, caption, carousel)
+stay in English. Never invent a number, handle, link or story. Call the card tool as
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" <cmd> ...`; never edit a `card.json` by hand.
 
-Tell the member in one line what you're about to do and roughly how long it takes.
+Tell the member in one Mongolian line what you are about to do and roughly how long it takes.
 
-## 1. Refresh research (only when needed)
+## 1. Check
 
-- `formats.md` older than 14 days or missing → run `goat-viral-format` in machine mode (it
-  saves to `formats.md`, no long chat report).
-- Run `goat-review` first if any posts from previous weeks have no 48h/7d numbers yet: last
-  week's results should shape this week.
+If `~/.goat-academy/profile.md` is missing, run `goat-setup` instead and stop.
 
-## 2. Plan the week
+## 2. Plan (goat-plan), only when due
 
-1. Read `profile.md` (capacity, pillars, goal), `taste.md`, `results.md`.
-2. Make sure `idea-bank.md` has ≥15 `new` ideas; if not, run `goat-ideas`.
-3. Pick ideas for the week's capacity (default 4 posts: 2 video, 2 carousel):
-   - Mission mix 3-1-2-1 scaled (mostly attract; max one convert post).
-   - 80% proven formats (best outliers in `formats.md` and best rows in `results.md`), 20%
-     experiments (Jun Yuh, positions.md "Studying formats").
-   - Different pillars across the week; nothing that `taste.md` rules out.
-   - Ideas marked `needs-member-input`: ask the member for the true story now (one question
-     per idea). If they don't answer, swap the idea.
-4. Pick posting times: if `results.md` shows best times use them; else TikTok 19:00–21:00 and
-   Instagram 12:00–13:00 or 20:00–21:00 local time. Obey WORKSPACE.md → Pace limits: **at
-   most 2 posts per day across all platforms** (a cross-posted video counts twice), ≥ 4 h
-   apart. So the week holds at most 14 posts; cut the plan to fit before creating anything.
-5. Write `plan.md`: table of posts (no., day/time, platform(s), media type, idea id, hook,
-   mission). Mark ideas `planned` in `idea-bank.md`.
+A plan is due when there is no plan, or the latest plan's `end` is within 7 days, measured from
+today's local date. The plans are `~/.goat-academy/plan/*.json`. When it is due, run `goat-plan`.
+When it is not due, go straight on.
 
-## 3. Create each post
+## 3. Make (goat-make)
 
-For each post make `post-NN/` with:
-- `script.md` — for video: the spoken script in Mongolian, second by second, with on-screen
-  text and visual notes. For carousel: slide-by-slide text.
-- `caption.md` — caption (hook line first, value, CTA matching the traffic goal), 3–5
-  hashtags (mix of niche + Mongolian), and the platform-specific variants if needed.
-- the media file(s).
+Run `goat-make`: it handles the member's requests first, then every `idea` card dated in the
+next 7 days. One question stops one post, never the whole week.
 
-Write in the member's voice (`profile.md`, `taste.md`). Plain spoken Mongolian, short
-sentences. If the `unslop-mn` skill is installed, pass hooks and captions through it.
+## 4. Review in chat (learning mode only)
 
-**Media by type**:
-- `carousel` → follow `references/carousel.md` (HTML slides rendered to PNG in the
-  goat-browser).
-- `video-ai` → follow `references/video-production.md` (GOAT video skills + ElevenLabs).
-- `video-member` → use a clip from `~/.goat-academy/inbox/`. If none is there, write a
-  filming card (what to film, where, which lines, 30–60 s) and ask the member to drop the clip
-  in `inbox/`; meanwhile replace this slot with a carousel so the week isn't blocked. When a
-  clip exists, edit it with the video skills (cuts, captions, motion graphics).
+Learning mode is on when `mode` is `learning` or missing; it ends after 8 approved posts
+(cards that are `approved`, `scheduled` or `posted`). In learning mode drafts wait for the
+member. List them:
 
-Check every post before review: hook is in the first 1–2 seconds / first slide, readable on
-mute, no spelling mistakes, correct aspect ratio (9:16 video, 4:5 carousel), file sizes
-acceptable (video < 500 MB, ≤ 10 min), caption under platform limits (Instagram 2,200
-chars, TikTok 4,000).
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" list --status draft --json
+```
 
-## 4. Review with the member (depends on mode)
-
-**learning mode** (first 14 days): show each post one by one: the hook, a preview (send the
-image / video file to the member if a file-sending tool exists, else give the path), caption.
-Ask:
+Show each `draft` one by one: the hook, a preview (send the file if a file-sending tool exists,
+else give the path under `~/.goat-academy/posts/<id>/`), the caption. Ask:
 1. "Нийтлэх үү?" (yes / change / skip)
-2. "Юу нь таалагдсан, юу нь таалагдаагүй вэ?" — keep it to one quick question.
-Apply changes, then write the lesson to `taste.md` as a short rule with the date. Learn
-fast: after 2–3 similar answers, turn them into a firm rule and stop asking about it.
+2. "Юу нь таалагдсан, юу нь таалагдаагүй вэ?" Keep it to one quick question.
 
-**After day 14** (`today - start_date ≥ 14` and `autonomy_asked` is false): before reviewing,
-show what you learned (top rules from `taste.md`, best and worst posts from `results.md`)
-and ask once: "Одоо би өөрөө бүрэн ажиллаад, товлосон постуудаа танд тайлан болгож илгээх
-үү? Хүссэн үедээ буцааж болно." Save the answer (WORKSPACE.md → Modes). The daily autopilot (set up in goat-setup) follows the
-new mode from its next run; if it isn't set up yet, offer `goat-autopilot` part A now.
+Apply the answer with `goat-make`'s moves (`draft` → `approved`, `draft` → `skipped`, or a
+change made in place). Write what you learned to `taste.md` as a short rule with the date.
+After 2-3 similar answers turn it into a firm rule and stop asking about it.
 
-**autonomous mode**: skip per-post review, except the cases WORKSPACE.md lists as "stop and
-ask". Run your own quality check strictly against `taste.md`.
+In autonomous mode skip this step: goat-make already moved good drafts to `approved`.
 
-## 5. Schedule
+## 5. Schedule (goat-schedule)
 
-Mark each approved post `ready` in its `status.txt`. Then run `goat-schedule`: it uploads
-**today's quota only** (max 2, WORKSPACE.md → Pace limits), each scheduled for its planned
-time. The rest go up on the following days: goat-autopilot does that daily; without
-autopilot, the session hook reminds the member to open Claude so the next uploads happen.
-Plan publish times so every post can be uploaded at least a day before it goes live.
+Run `goat-schedule`. It uploads today's quota only (at most 2 uploads a day, pace limits in
+WORKSPACE.md, never relaxed). The rest goes up on the following days: goat-autopilot does that
+daily; without autopilot the session hook reminds the member to open Claude.
 
 ## 6. Report
 
-Short Mongolian summary in chat:
-- What's scheduled (day, time, platform, hook), and anything that failed and why.
-- What the member needs to do, if anything (film a clip, answer a story question).
-- Next run: "Дараагийн долоо хоногийн контентыг [date]-нд бэлдэнэ."
-
-Update `state.json`: `last_week_run: <today>`. Mark ideas `posted` once scheduled.
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" board` and show its output as is. Add a short
+Mongolian summary:
+- What was scheduled (day, time, platform, hook), and what failed and why.
+- Which cards wait for the member (the `waiting_on` question for each) or for review.
+- Next run: when the next plan or the next uploads are due.
