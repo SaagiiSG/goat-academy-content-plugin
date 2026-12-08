@@ -47,10 +47,10 @@ different looks over the 2 weeks and record which the member likes in `taste.md`
 ## Running a video skill from the machine
 
 The look skills work in "the current folder": they create `raw/` and `output/` there and
-expect clips in `raw/`. So for post `post-NN/`:
-1. `mkdir -p post-NN/raw post-NN/output`; copy the chosen clips from `~/.goat-academy/inbox/`
-   (and photos) into `post-NN/raw/`. Move used clips from `inbox/` to `inbox/used/`.
-2. Invoke the look skill and treat `post-NN/` as the project folder (`cd` there in every
+expect clips in `raw/`. So for post `posts/<id>/`:
+1. `mkdir -p posts/<id>/raw posts/<id>/output`; copy the chosen clips from `~/.goat-academy/raw/`
+   (and photos) into `posts/<id>/raw/`. Move used clips from `~/.goat-academy/raw/` to `~/.goat-academy/raw/used/` (move, never delete).
+2. Invoke the look skill and treat `posts/<id>/` as the project folder (`cd` there in every
    command). Give it what it would otherwise ask the member for: the script/notes from
    `script.md`, what to point at, prices or offers only if the member gave them (never
    invent a price, phone number or date), brand colors from `profile.md`.
@@ -58,9 +58,9 @@ expect clips in `raw/`. So for post `post-NN/`:
    skip the update step if it would need the member.
 4. Long steps (first speech-model download ~1.6 GB, renders) take minutes: run them in the
    background or with a 10-minute timeout, and never restart an interrupted download.
-5. Copy the result (`output/<look>.mp4`) to `post-NN/video.mp4`.
+5. Copy the result (`output/<look>.mp4`) to `posts/<id>/video.mp4`.
 
-For `animate`: run it inside `post-NN/` too. **Before spending:** check the price with the
+For `animate`: run it inside `posts/<id>/` too. **Before spending:** check the price with the
 skill's `KIE price` / `KIE credits` commands, and stay within the member's monthly video
 budget in `profile.md` (track spend in `~/.goat-academy/spend.md`: date, post, credits). In
 learning mode always show the animatic (free still-frame cut) and get a yes before paying for
@@ -82,7 +82,7 @@ with Pillow, and ffmpeg. `goat-setup` installs them with the member's OK.
 ## Fallbacks
 
 - Look plugin missing or a render fails twice → make the post a carousel this week, keep the
-  clip in `inbox/` for next time, and tell the member.
+  clip in `raw/` for next time, and tell the member.
 - No clip for a `video-member` post → filming card (what to film: phone upright, chest up,
   hold still 2–3 s on anything that gets a drawing, quiet room) and swap in a carousel.
 - No kie.ai key or budget → don't plan `video-ai` posts.

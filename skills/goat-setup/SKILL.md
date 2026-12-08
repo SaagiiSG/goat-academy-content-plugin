@@ -109,7 +109,7 @@ Write `~/.goat-academy/profile.md` with clear headings. Show a 5-line summary an
 
 ## Step 4 — Video tools (about 5–10 minutes, mostly waiting)
 
-Videos come from the GOAT video plugins (`skills/goat-week/references/video-production.md`
+Videos come from the GOAT video plugins (`skills/goat-make/references/video-production.md`
 has the full list). Ask two things first:
 - Нүүрээ харуулж бичлэг хийх үү? (yes → video looks; no → animation)
 - Сард видеонд хэдэн төгрөг/доллар зарцуулж болох вэ? Animation costs about $0.75–1.50 per
