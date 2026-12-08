@@ -5,7 +5,7 @@ description: >
   4 долоо хоногийн постын картуудыг үүсгэж, огноо, цаг, media, зорилгын хольц (3-1-2-1)
   оноож, самбар (board) харуулна. Use when the user types /goat-plan, /төлөвлөгөө, or says
   "сарын төлөвлөгөө", "plan my month", "дараагийн 4 долоо хоногийн пост төлөвлө", or when the
-  hook or goat-autopilot says a plan is due (no plan, or the latest plan has ended).
+  hook or goat-autopilot says a plan is due (no plan, or the latest plan ends within 7 days).
 ---
 
 # GOAT Plan: 4 долоо хоногийн самбар
@@ -38,7 +38,7 @@ node -e "const d=new Date();d.setDate(d.getDate()+1);const p=n=>String(n).padSta
   tomorrow instead.
 - `end` = `start` + 27 days. The plan `id` = `start`.
 
-If the latest plan has not ended and the member did not ask for a new one, say so in Mongolian and stop.
+If the latest plan's `end` is more than 7 days away and the member did not ask for a new one, say so in Mongolian and stop. A plan ending within 7 days (or already ended) is due: go on. The start date above already avoids overlap.
 
 ## Step 2: Slots
 
