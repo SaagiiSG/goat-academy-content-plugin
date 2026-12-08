@@ -51,9 +51,13 @@ else give the path under `~/.goat-academy/posts/<id>/`), the caption. Ask:
 1. "Нийтлэх үү?" (yes / change / skip)
 2. "Юу нь таалагдсан, юу нь таалагдаагүй вэ?" Keep it to one quick question.
 
-Apply the answer with `goat-make`'s moves (`draft` → `approved`, `draft` → `skipped`, or a
-change made in place). Write what you learned to `taste.md` as a short rule with the date.
-After 2-3 similar answers turn it into a firm rule and stop asking about it.
+Apply the answer with `goat-make` step 7's moves, always with `--expect draft` so a change made in
+the app meanwhile is not overwritten:
+`set <id> approved --by claude --expect draft --note "гишүүн чатад баталсан"`,
+`set <id> skipped --by claude --expect draft --note "гишүүн чатад алгассан"`, or a change made in
+place. Write the answer to `taste.md` as one line in the WORKSPACE.md shape, the same one the app
+and goat-make use: `- YYYY-MM-DD · <card id> · <approved|change|skipped> · "<what they said>"`.
+After 2-3 similar lines add a firm rule at the top (`RULE: ...`) and stop asking about it.
 
 In autonomous mode skip this step: goat-make already moved good drafts to `approved`.
 

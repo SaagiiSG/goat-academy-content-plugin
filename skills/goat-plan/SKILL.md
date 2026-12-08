@@ -82,16 +82,17 @@ From face or faceless and the AI budget in `profile.md`: default 2 video + 2 car
   `files_with_matches` mode. No match or no budget: use `video-member`, or `carousel`.
   Never open or print `keys.env`.
 - `carousel`: goes to Instagram + Facebook only, so the card's `platforms` has no `tiktok` and its
-  `times` has only `meta`. Exception: `profile.md` `## Content` has a line saying TikTok photo
-  posts were confirmed in setup; then keep TikTok. If the member posts on TikTok only and photo
-  posts are not confirmed, make that slot a video.
+  `times` has only `meta`. Exception: `profile.md` `## Content` has exactly the line
+  `- TikTok photo posts: yes` (written by goat-setup); then keep TikTok. If the member posts on
+  TikTok only and that line is not there, make that slot a video.
 
 ## Step 5: Create the cards
 
 **Resuming:** first list the cards of this plan (`cards.mjs list --plan <id>`). Create only the
 slots whose `date` has no card from this plan yet; never a second card for a date that already has
-one. An idea already marked `used` for one of those cards is not picked again. The plan file is
-still written last (Step 7).
+one. The `idea` ids on this plan's existing cards count as used, even when `idea-bank.md` still says
+`new` for them (the stop may have come before that edit): never pick them again, and change them to
+`used` now. The plan file is still written last (Step 7).
 
 For each slot write a temp JSON file and run `new`:
 
@@ -137,8 +138,9 @@ Write `~/.goat-academy/plan/<start>.json` (create the folder if missing):
  "angles": ["...", "...", "..."], "mix": {"attract": 7, "nurture": 2, "position": 5, "convert": 2}}
 ```
 
-`mix` is the real count of cards per mission; it sums to `posts_per_week` x 4. Update `state.json`
-`setup_steps.plan` with today's date if it is `null` (change only that key).
+`mix` is the real count of cards per mission; it sums to `posts_per_week` x 4. If `state.json`
+`setup_steps.plan` has no value yet, record it with the card tool (never by hand):
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step plan`.
 
 ## Step 8: Show the board
 
@@ -151,7 +153,9 @@ answer (the question for each `waiting` card).
 
 - `state.json` `mode` is `learning` or missing: ask «зөв үү?» once, then adjust. An adjustment is a
   swap of an idea (create a new card from another idea, `set` the old one to `skipped` with
-  `--by claude`, and mark the ideas' statuses back/forward), a media change, or a new date.
+  `--by claude`, and mark the ideas' statuses back/forward), a media change, or a new date (`move`).
+  **After any adjustment, run Step 6 (`check-pace`) again** and fix what it prints before you finish.
+  Unattended (goat-autopilot): don't ask; note it in the report.
 - `autonomous`: just report; do not ask.
 
 Next step: `goat-make` turns each `idea` card into a draft.

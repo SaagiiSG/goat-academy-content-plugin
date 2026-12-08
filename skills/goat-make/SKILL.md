@@ -12,7 +12,8 @@ description: >
 # GOAT Make: картыг ноорог болгох
 
 Read `WORKSPACE.md` (plugin root) first: card shape, request files, `posts/<id>/`, `taste.md`,
-`spend.md`, `profile.md` headings, who moves which status.
+`spend.md`, `profile.md` headings, who moves which status. History notes (`--note`) are Mongolian:
+the app shows them as they are.
 
 Everything the member sees is in Mongolian, in plain spoken words; marketing words (hook, CTA,
 caption, carousel) stay in English. Never invent a number, handle, link, customer story or price:
@@ -23,16 +24,19 @@ change goes through `set`, always with `--by claude`. Never edit a `card.json` b
 The only moves this skill makes: `idea` → `draft`, `draft` → `approved`, `idea` → `waiting`,
 `draft` → `waiting`, `waiting` → `idea`, and `draft` → `skipped` when the member skips in chat.
 `waiting` → `waiting` is illegal, so a card in `waiting` that is going to be re-made first goes
-`set <id> idea --by claude --note "<what changed>"`; after that it is an ordinary idea card. An `idea` can not jump straight to `approved`.
+`set <id> idea --by claude --note "<юу өөрчлөгдсөн>"`; after that it is an ordinary idea card. An `idea` can not jump straight to `approved`.
 
 ## Before you start
 
-- `state.json`: if `setup_done` is not true, run `goat-setup` instead. `mode` is `learning` or
-  `autonomous`; when it is missing, it is `learning`. Learning mode ends after 8 approved posts
-  (cards that are `approved`, `scheduled` or `posted`); when it ends and `autonomy_asked` is
-  false, ask once: "Одоо би өөрөө бүрэн ажиллаж, батлах хүртэл нь хийх үү? Хүссэн үедээ
-  буцааж болно." Save the answer in `state.json` (`mode`, `autonomy_asked`,
-  `autonomy_granted_on`) as WORKSPACE.md says.
+- If `~/.goat-academy/profile.md` is missing, run `goat-setup` instead and stop (the same gate as
+  goat-week, goat-plan and goat-autopilot). Do not gate on `setup_done`: the first sitting runs
+  this skill (week 1) before setup is finished.
+- `state.json` `mode` is `learning` or `autonomous`; when it is missing, it is `learning`. Learning
+  mode ends after 8 approved posts (cards that are `approved`, `scheduled` or `posted`); when it
+  ends and `autonomy_asked` is false, ask once: "Одоо би өөрөө бүрэн ажиллаж, батлах хүртэл нь
+  хийх үү? Хүссэн үедээ буцааж болно." Save the answer in `state.json` (`mode`, `autonomy_asked`,
+  `autonomy_granted_on`) as WORKSPACE.md says. **Unattended: don't ask; note it in the report**
+  (the session hook asks the next time the member opens Claude).
 - Read `profile.md` (`## Content`: footage sources, AI budget/month, optional editor skill;
   `## Brand`), `taste.md`, and the card's `script.md` / `caption.md` if they exist.
 - Present means the member is talking to you now. Unattended means goat-autopilot or no one
@@ -58,11 +62,11 @@ is not done: tell the member in one line, then move the file anyway.
 
 Requests from the app normally arrive with the card already in `idea`, because the app moves it
 there before queueing. If the card is still `waiting` (a request written by hand), run
-`set <id> idea --by claude --note "<what changed>"` before re-making it, so every later move
+`set <id> idea --by claude --note "<юу өөрчлөгдсөн>"` before re-making it, so every later move
 (`waiting` again for a new question, `draft`) is legal.
 
-When a request is handled, move it with `mv` (Windows: `move`) to `~/.goat-academy/requests/done/`
-(create the folder if missing). Never delete a request file.
+When a request is handled, move it with `mv` (Claude's Bash is Git Bash on Windows, so `mv` there
+too) to `~/.goat-academy/requests/done/` (create the folder if missing). Never delete a request file.
 
 ## Step 2: Due cards
 
@@ -90,21 +94,31 @@ member's own footage, take the first option that works:
    anything that gets a drawing, quiet room, the lines from `script.md`) into
    `posts/<id>/filming-card.md`, then:
    ```
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "5 минут: posts/<id>/filming-card.md дээрх клипийг зураад апп-д эсвэл raw/ хавтсанд хийнэ үү" --note "filming card"
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "5 минут: posts/<id>/filming-card.md дээрх клипийг зураад апп-д эсвэл raw/ хавтсанд хийнэ үү" --note "зураг авалтын карт"
    ```
 3. **`video-ai`** (`animate`) within the monthly AI budget from `profile.md`. Needs
    `KIE_API_KEY`; check it with `grep -c '^KIE_API_KEY=.' ~/.goat-academy/keys.env` (never print
    the file, never ask for a key in chat). Check the price first with the skill's `KIE price` /
    `KIE credits` commands and add up this month's rows in `spend.md`. If the price would go
    over the budget, or the budget or key is unknown, skip this option.
-4. **A carousel** from the same script. Before making the media, change the card so it can
-   still be scheduled (a carousel can not keep a TikTok slot unless TikTok photo posts are
-   confirmed in `profile.md` Content):
-   ```
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" media <id> carousel --platforms <the card's platforms minus tiktok, unless TikTok photo posts are confirmed> --by claude --note "<why>"
-   ```
-   It only works on `idea`, `draft` or `waiting` cards and only drops platforms. Never hand-edit
-   `card.json`.
+   **Never pay twice.** Before any `video-ai` render: if `posts/<id>/video.mp4` exists, use it and
+   do not render. If `spend.md` already has a row for this card (`· <id> ·`) but there is no
+   `video.mp4`, that render was paid: finish it from what is in `posts/<id>/` (the skill's
+   `output/`), copy the result to `video.mp4`, and never start a second paid render for the card.
+   If nothing usable is there, fall down to option 4 and say so in the report.
+4. **A carousel** from the same script. A carousel keeps TikTok only when `profile.md`
+   `## Content` has exactly the line `- TikTok photo posts: yes`; otherwise TikTok is dropped.
+   - If dropping TikTok would leave no platform (a TikTok-only card), do **not** call `media`.
+     Send the card to `waiting` with a filming question:
+     ```
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "Энэ пост зөвхөн TikTok-д гарна, carousel-ыг TikTok-д тавихгүй. 5 минутын клип зураад апп-д эсвэл raw/ хавтсанд хийж өгөх үү?" --note "TikTok-д carousel гарахгүй"
+     ```
+   - Otherwise, before making the media, change the card so it can still be scheduled:
+     ```
+     node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" media <id> carousel --platforms <the card's platforms, minus tiktok unless that line says yes> --by claude --note "<яагаад, монголоор>"
+     ```
+   `media` only works on `idea`, `draft` or `waiting` cards and only drops platforms. Never
+   hand-edit `card.json`.
 
 Unattended, or the card is due within 2 days: never take option 2. Fall down the list.
 The `media` command writes the media change into the card's history; use `--note` for the reason.
@@ -121,7 +135,7 @@ A story the member did not give you is never made up. If the idea's `Story neede
 script needs a personal story) and there is no answer in `script.md`, `card.json` or an `answer`
 request: do not write the story.
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "<one question in Mongolian>" --note "story needed"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "<one question in Mongolian>" --note "түүх хэрэгтэй"
 ```
 Then go to the next card.
 
@@ -130,6 +144,7 @@ Then go to the next card.
   `## Content` if there is one (give it the script, clips, brand colours; treat the card folder as
   its project folder). Used clips move from `raw/` to `raw/used/`, never deleted. A `video-ai` render
   is logged to `~/.goat-academy/spend.md` right after (`YYYY-MM-DD · <id> · <credits> credits`).
+  The finished video of every video card (`video-member` and `video-ai`) is `posts/<id>/video.mp4`.
 
 ## Step 5: Quality check
 
@@ -150,13 +165,13 @@ Strictly against `taste.md`. All of these must hold, else fix and re-render:
 platform the member does not use yet, a real person (named or recognisable), a sale or a price, a
 health or money promise.
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "<the question in Mongolian>" --note "stop and ask: <which one>"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" set <id> waiting --by claude --waiting-on "<the question in Mongolian>" --note "асуух ёстой: <аль нь>"
 ```
 Otherwise:
 
 - **Learning mode:** `set <id> draft --by claude`. Then step 7.
 - **Autonomous mode:** `set <id> draft --by claude`, then
-  `set <id> approved --by claude --note "autonomous"`. No review in chat; the daily report tells
+  `set <id> approved --by claude --note "автомат горим"`. No review in chat; the daily report tells
   the member what was made.
 
 A card that was already `draft` (a `change` request) stays `draft`; it is not set to `draft`
@@ -171,14 +186,15 @@ the path), the caption. Ask:
 1. "Батлах / Өөрчлөх / Алгасах?"
 2. One line: "Юу нь таалагдсан, юу нь таалагдаагүй вэ?"
 
-Apply the answer:
+Apply the answer. Pass `--expect draft`, so a change the member made in the app meanwhile is not
+overwritten (a `stale: ...` refusal: re-read the card and tell the member what it is now):
 
-- **Батлах:** `set <id> approved --by claude --note "member approved in chat"`.
+- **Батлах:** `set <id> approved --by claude --expect draft --note "гишүүн чатад баталсан"`.
 - **Өөрчлөх:** remake with their note, then show it again. Card stays `draft`.
-- **Алгасах:** `set <id> skipped --by claude --note "member skipped in chat"`.
+- **Алгасах:** `set <id> skipped --by claude --expect draft --note "гишүүн чатад алгассан"`.
 
-Append one dated line to `~/.goat-academy/taste.md` (create it if missing), the same shape the
-app uses:
+Append one dated line to `~/.goat-academy/taste.md` (create it if missing), the shape in
+WORKSPACE.md that the app uses too:
 
 ```
 - 2026-12-08 · p0003 · approved · "taste in the member's own words"

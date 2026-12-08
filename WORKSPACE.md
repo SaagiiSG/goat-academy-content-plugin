@@ -14,13 +14,14 @@ next to the `skills/` folder).
 | `formats.md` / `formats.json` | goat-viral-format | Latest finder report (dated). `.md` is for reading, `.json` is for the app |
 | `idea-bank.md` | goat-ideas | Ideas with status `new`, `used`, `rejected` |
 | `plan/<start YYYY-MM-DD>.json` | goat-plan | One 4-week plan, named by its start date |
-| `posts/<id>/` | goat-make, app | One folder per post: `card.json`, `script.md`, `caption.md`, `slides/`, `raw/`, the finished media, `proof-<event>.png` |
+| `posts/<id>/` | goat-make, app | One folder per post: `card.json`, `script.md`, `caption.md`, `slides/`, `raw/`, the finished media (`video.mp4` for every video card, `video-member` and `video-ai` alike), `proof-<event>.png` |
 | `raw/` | member | Clips the member filmed themselves. Used clips move to `raw/used/` |
 | `requests/` | app (writes), goat-make (handles) | Jobs the app asks Claude to do. Handled ones move to `requests/done/` |
-| `taste.md` | goat-make, goat-review | What the member likes and rejects, learned from feedback. Read before creating anything |
+| `taste.md` | app, goat-make, goat-week, goat-review | What the member likes and rejects, learned from feedback (line shape below). Read before creating anything |
 | `results.md` | goat-review | One row per posted item: date, platform, format, idea, hook, views at 48h / 7d, notes |
 | `spend.md` | goat-make | kie.ai credits spent per post, to stay inside the monthly budget in `profile.md` |
 | `audit/<handle>/` | goat-audit | `data.json` (scores + weekly history) and `audit.html` (the audit page) |
+| `research/finder-setup/` | goat-setup | The first sitting's own finder run: `raw-<platform>.json`, `raw-<platform>.started`, `scored-<platform>.json` |
 | `autopilot/` | goat-autopilot | `run.sh`/`run.cmd`, `autopilot.log`, `last-run.md` (latest unattended run report) |
 | `avatar/` | goat-setup | The member's cartoon avatar set (make-avatar), used as the character in animations |
 | `keys.env` | member only | `ELEVENLABS_API_KEY=...`, `KIE_API_KEY=...`. The member writes this file themselves; the shell profile loads it. Never print its contents, never ask for a key in chat |
@@ -41,10 +42,23 @@ invented.
 - `## Avatars` (core + sub)
 - `## Angles` (3)
 - `## Content`: platforms, posts/week, face or faceless, footage sources, AI budget/month, traffic
-  goal, pillars, optional editor skill
+  goal, pillars, optional editor skill, and exactly one line `- TikTok photo posts: yes` or
+  `- TikTok photo posts: no` (goat-setup asks; goat-plan and goat-make read it by this exact text)
 - `## Brand`: colours, font, handles
 
 `language:` (see Language below) lives in this file too.
+
+### `taste.md`
+
+Feedback on one card is one line, the same shape from the app, goat-make and goat-week:
+
+```
+- 2026-12-08 · p0003 · approved · "taste in the member's own words"
+```
+
+That is `- YYYY-MM-DD · <card id> · <verdict> · "<note>"`, with verdict `approved`, `change` or
+`skipped`. The app writes its lines under `## Апп-аас`. Firm rules are `RULE: ...` lines at the top
+(after 2-3 similar lines). goat-review adds dated findings under `Үр дүнгээс`.
 
 ### `posts/<id>/card.json`
 
@@ -76,7 +90,8 @@ One card per post. `id` is `p0001`, `p0002`, ... (`p` plus four digits).
   has one `times` entry and one `uploaded` entry per event it uses, not one per platform. `uploaded[event]`
   is `null` until that event is uploaded, then the `publish_at` time.
 - `waiting_on` is the question for the member. It is set only when `status` is `waiting`, otherwise `null`.
-- `history` is one line per change: `YYYY-MM-DD HH:MM · who · from → to[ · note]`.
+- `history` is one line per change: `YYYY-MM-DD HH:MM · who · from → to[ · note]`. Notes a skill
+  passes with `--note` are Mongolian: the app shows them as they are.
 - **Statuses:** `idea`, `draft`, `waiting`, `approved`, `scheduled`, `posted`, `skipped`, `failed`.
   The board shows `failed` in the "Таныг хүлээж" (waiting on you) column and hides `skipped`.
 
@@ -216,6 +231,8 @@ The app asks Claude for work by writing a file here.
   "guided_sessions": 1,
   "upload_log": {"2026-12-10": [{"card": "p0003", "event": "meta", "publish_at": "2026-12-12T12:30"}]},
   "cooldown_until": {"tiktok": "2026-12-12T09:00:00"},
+  "read_cooldown_until": {"instagram": "2026-12-12T09:00:00"},
+  "autopilot_report_seen": "2026-12-06",
   "last_audit": "2026-11-20",
   "audit_artifact_url": "https://claude.ai/artifact/...",
   "autopilot": {"type": "desktop | os", "time": "09:00", "installed_on": "2026-12-05"},
@@ -230,8 +247,18 @@ The app asks Claude for work by writing a file here.
   `autopilot`. Each value is the date the step was done, or `"skipped"`; `null` means not yet.
 - `upload_log` is keyed by the member's local date `YYYY-MM-DD`. Each entry is
   `{card, event, publish_at}`.
-- `cooldown_until` keys are `meta`, `instagram`, `facebook` and `tiktok`; values are ISO times. A `meta`
-  upload is blocked by a cooldown on `meta`, `instagram` or `facebook`.
+- `cooldown_until` keys are `meta`, `instagram`, `facebook` and `tiktok`; values are ISO times. It is
+  written after a warning or captcha in the member's **logged-in** browser (schedule, review,
+  research) and stops everything on that platform, uploads included. A `meta` upload is blocked by a
+  cooldown on `meta`, `instagram` or `facebook`; `can-upload` reads only this key.
+- `read_cooldown_until` keys are `tiktok` and `instagram`; values are ISO times (now + 48 h). It is
+  written after a block on **logged-out scripted reads** (a finder scan's `stopped`, or goat-setup's
+  scan-check rule 4). It stops scripted and browser **reads** of that platform (finder scans, the
+  finder's browser backup, goat-review and goat-audit profile reads) and never stops uploads: an
+  IP-level block on a logged-out reader says nothing about the member's account. Every read checks
+  both keys (for Instagram, `cooldown_until.meta` too).
+- `autopilot_report_seen` is the local date (`YYYY-MM-DD`) of the `autopilot/last-run.md` the member
+  was last told about; the session hook summarizes a newer report once, then sets it.
 
 Read it with Python or by reading the file; when updating, change only your keys and keep the
 rest. Create the folder and file if missing.
@@ -266,10 +293,12 @@ browser follows these limits, in every mode, interactive or autopilot:
 - Track it in `state.json` -> `upload_log`. Before any upload run `can-upload <event>`; at 2 uploads
   today it refuses, so stop and leave the rest for the next day. After an upload run `uploaded`.
 - Research in the logged-in browser: at most 25 profiles per run, a few seconds between pages.
-- Logged-out reads (yt-dlp, our Instagram reader): at most 25 accounts per platform per run, slowly,
-  and the run stops at the first block.
-- If a platform shows a warning, captcha or "unusual activity": stop all browser work on that
-  platform for **48 hours** (`state.json` -> `cooldown_until`) and tell the member.
+- Logged-out reads (yt-dlp, our Instagram reader): at most 25 TikTok and 17 Instagram accounts per
+  run, slowly, and the run stops at the first block (3 errors in a row count as one). A block stops
+  reads of that platform for **48 hours** (`state.json` -> `read_cooldown_until`), not uploads.
+- If a platform shows a warning, captcha or "unusual activity" in the member's logged-in browser:
+  stop all browser work on that platform for **48 hours** (`state.json` -> `cooldown_until`) and tell
+  the member.
 
 Because uploads are capped at 2 a day, a plan is uploaded day by day (by goat-autopilot, or whenever
 the member opens Claude), each post scheduled for its planned time.

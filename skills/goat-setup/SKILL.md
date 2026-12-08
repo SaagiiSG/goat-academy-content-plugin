@@ -47,8 +47,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step <key> [--skipped]
 ```
 
   Keys: `business`, `logins`, `tools`, `app`, `finder`, `plan`, `week1`, `autopilot`.
-- Other state keys (`platforms`, handles, `upload_browser`, `cooldown_until`, ...) are changed the
-  same way: read, change only that key, write.
+- Other state keys (`platforms`, handles, `upload_browser`, `cooldown_until`, `read_cooldown_until`,
+  ...) are changed the same way: read, change only that key, write.
 - The session hook uses the same keys: it offers to continue at the first step with no key.
   Never mark a step done that is not finished.
 - If the member says they hit a limit, or you see one coming: finish the step you are in if it is
@@ -64,19 +64,37 @@ this sitting's own; never mix them with another run's files, and never put anoth
 
 Per platform (`tiktok`, `instagram`), take the first rule that matches:
 1. `raw-<platform>.json` exists and is valid JSON: **done.** Do not launch.
-2. A scan for that platform is running (Mac/Git Bash `pgrep -f "free_fetch.py scan <platform>"`;
-   Windows `Get-CimInstance Win32_Process | ? CommandLine -like '*free_fetch.py scan <platform>*'`):
-   **wait.** Do not launch.
-3. `state.json` `cooldown_until.<platform>` is in the future: **skip** this platform; tell the member
-   in one line.
-4. `raw-<platform>.started` exists, no raw file, nothing running: the scan died mid-run, maybe at a
-   block. **Fail closed.** Write `cooldown_until.<platform>` = the `.started` file's time + 48 h
-   (read its modified time), skip this platform for this sitting, and tell the member in Mongolian
-   that this platform's research paused for 48 hours. Pace is never relaxed; do not retry.
+2. A scan of that platform that **you launched in this session**: **wait** for its background
+   notification. Do not launch. Any other scan is treated as not running.
+3. `state.json` `read_cooldown_until.<platform>` or `cooldown_until.<platform>` (for Instagram,
+   `cooldown_until.meta` too) is in the future: **skip** this platform; tell the member in one line.
+4. `raw-<platform>.started` exists, no raw file, and it is not a scan you launched in this session:
+   the scan died mid-run, maybe at a block. **Fail closed.** Write `read_cooldown_until.<platform>` =
+   the `.started` file's time + 48 h (read its modified time), skip this platform's research for this
+   sitting, and tell the member in Mongolian that this platform's research paused for 48 hours. It
+   is a read cooldown only: uploads still go ahead. Pace is never relaxed; do not retry.
 5. Otherwise: **launch** (`touch raw-<platform>.started` right before it) and never start a second
    scan of that platform in this run.
 
 ## Step 0: Where are we
+
+**Node first**, before anything else: the studio's session reminder and its card tool
+(`cards.mjs`, used by every step) run on Node.
+
+```bash
+node --version
+```
+
+- `v20` or newer: go on.
+- Not found, or older than `v20`: say in Mongolian in one line «Студийн туслах программууд Node.js
+  дээр ажилладаг тул эхлээд үүнийг суулгая», then install **Node 22 LTS** with the member's OK, the
+  way step 3 installs `uv`:
+  - Mac with Homebrew (`brew --version` works):
+    `brew install node@22 && brew link --overwrite --force node@22`. No Homebrew: the member opens
+    `https://nodejs.org/en/download`, picks the v22 LTS macOS installer (`.pkg`) and runs it.
+  - Windows: `winget install OpenJS.NodeJS.LTS` (the LTS channel; v22 or newer).
+  Then run `node --version` again. Still not found: the member closes and reopens the Claude
+  desktop app and types `/goat-setup`; nothing is recorded yet, so it starts here again.
 
 ```bash
 mkdir -p ~/.goat-academy/inbox ~/.goat-academy/sources ~/.goat-academy/plan && cat ~/.goat-academy/state.json 2>/dev/null; ls ~/.goat-academy
@@ -116,12 +134,16 @@ Desires, Market sophistication, Avatar and Angle item tagged `grok`, `chat`, `me
 3. **Ask at most about 5 short questions, one at a time,** only for what the pastes, memory and
    an existing profile did not give: what they sell; platforms; posts a week; face or faceless;
    monthly AI budget; where footage lives. AskUserQuestion when available.
+   **TikTok photo posts:** when TikTok is one of their platforms and `profile.md` has no
+   `- TikTok photo posts:` line yet, ask one yes/no: «Carousel постуудаа TikTok-д бас зургийн пост
+   (photo post) болгож тавих уу?» Without TikTok, write `no` without asking.
 4. **Write `profile.md`.** Take facts from the pastes (tag `grok`/`chat`), from answers (`member`).
    For a thin profile (no Grok paste, or a heading with nothing): run the **Origins pass** from
    `goat-ideas` (Step 1, `brain/origins/README.md` read order) to fill product, desires, market
    sophistication, avatars and angles, and tag every such item `(assumed)`. Never write a
    number, handle or story the member did not give; write `unknown`. Add `language: mn`.
-   Pillars and the traffic goal go under `## Content`.
+   Pillars and the traffic goal go under `## Content`, and so does exactly this line (goat-plan and
+   goat-make read it by its text): `- TikTok photo posts: yes` or `- TikTok photo posts: no`.
 5. Show a **5-line summary** (business, buyer, main desire, angle, what they will post) and ask
    «Зөв үү?». Fix what they correct. Mention that `(assumed)` items can be corrected any time.
 6. Record `business`.
@@ -144,9 +166,8 @@ The machine works in **Claude's built-in browser** (WORKSPACE.md, The browsers).
      cannot, continue with the helper browser (`goat-browser`) for everything; the autopilot then
      uses the backup method in goat-autopilot.
 2. Check the helper browser (it draws carousel slides): navigate `goat-browser` to `about:blank`.
-   - Fails with an `npx` / Node error: Node.js is missing. Install the LTS from nodejs.org (or
-     `brew install node` on Mac with their OK; `winget install OpenJS.NodeJS.LTS` on Windows),
-     then restart the desktop app.
+   - Fails with an `npx` / Node error: Node was set up in Step 0, so the app has not seen it yet.
+     Ask the member to restart the desktop app once, then try again.
    - "Chrome not found": install Google Chrome (google.com/chrome); the member need not use it.
 
 ### 2b. Log in once (the member does this)
@@ -207,8 +228,8 @@ while it runs.
      TikTok `--max-accounts 25`, Instagram `--max-accounts 17`, `--out` into
      `~/.goat-academy/research/finder-setup/raw-<platform>.json` (and `.started` as the Scan check
      says).
-   - After a `stopped` line, write `cooldown_until.<platform>` (+48 h) at once, as goat-viral-format
-     says.
+   - After a `stopped` line, write `read_cooldown_until.<platform>` (+48 h) at once, as
+     goat-viral-format says. It stops reads of that platform, not uploads.
 3. Scoring, cover reading and the report wait for Step 5. Do not wait for the scans here.
 
 ### 3b. While the scans run: what the profile needs
@@ -224,12 +245,13 @@ install; one at a time (8 GB computers).
   `claude plugin marketplace add SaagiiSG/goat-academy-plugins && claude plugin install animation-engine@goat-academy && claude plugin install avatar-maker@goat-academy`.
   Afterwards the member types `/reload-plugins` (or restarts Claude Code). Note the looks in
   `profile.md` under `## Content`.
-- **Tools, only if a post type uses them.** Check first: `node --version` (22+), `ffmpeg -version`,
-  `whisper-cli --help`. Install only what is missing and needed.
-  - Mac (Homebrew): `brew install node ffmpeg whisper-cpp`. No Homebrew: offer brew.sh, or the
-    nodejs.org / ffmpeg installers.
-  - Windows: `winget install OpenJS.NodeJS.LTS` and `winget install Gyan.FFmpeg`, reopen the
-    terminal; captions follow the whisper step in the goat-doodle-notes skill.
+- **Tools, only if a post type uses them.** Check first: `ffmpeg -version`, `whisper-cli --help`.
+  Node was set up in Step 0 (if a video look later says Node is too old, use the Step 0 lines).
+  Install only what is missing and needed.
+  - Mac (Homebrew): `brew install ffmpeg whisper-cpp`. No Homebrew: offer brew.sh, or the ffmpeg
+    installer.
+  - Windows: `winget install Gyan.FFmpeg`, reopen the terminal; captions follow the whisper step in
+    the goat-doodle-notes skill.
   - Carousels and member-filmed videos need only the helper browser from Step 2.
   - The first talking video downloads a ~1.6 GB speech model once; everything runs on their
     computer.
@@ -289,8 +311,8 @@ never during its cooldown.**
 2. Run the rest of `goat-viral-format`: score (`score.js` per platform, `--out` into `~/.goat-academy/research/finder-setup/scored-<platform>.json`), read the covers
    (`thumb`, at most 20), extract formats (Step 4), write `formats.md` and `formats.json`, **seed
    the idea bank** (at least 10 `new` ideas, `Source: finder <date>`), and set `last_formats_run`.
-   Handle a `stopped` result exactly as that skill says (cooldown first, then continue with what
-   was read). If the Mongolia evidence is thin, say it in the summary.
+   Handle a `stopped` result exactly as that skill says (`read_cooldown_until` first, then continue
+   with what was read). If the Mongolia evidence is thin, say it in the summary.
 3. Show the **top formats in 5 lines** (name, why it works, how it fits their business). Mongolian.
 4. Record `finder`.
 
@@ -312,8 +334,8 @@ and the cards exist. Do not recreate a plan that is already there.
 2. **Review** each draft with the member, in the app or in chat (goat-make Step 7): «Батлах /
    Өөрчлөх / Алгасах?» plus one line on what they liked. This teaches `taste.md`.
 3. Run `goat-schedule` for **today's quota** of approved posts (at most 2 uploads a day;
-   Instagram + Facebook through Business Suite are one upload, `meta`; honor any cooldown). Use
-   the `upload_browser` saved in Step 2.
+   Instagram + Facebook through Business Suite are one upload, `meta`; honor any `cooldown_until`;
+   a finder `read_cooldown_until` does not stop uploads). Use the `upload_browser` saved in Step 2.
 4. Tell the member, from the cards' dates, **which days the rest go up** and when they will be
    uploaded.
 5. Record `week1` when week 1 is made and approved (or skipped by the member) and today's quota is

@@ -110,7 +110,8 @@ The run does whatever jobs are due, in this order; skip a step that has nothing 
    moves good drafts to `approved`.
 5. **Today's uploads.** Run `goat-schedule` with today's quota (WORKSPACE.md → Pace limits: at
    most 2 uploads a day, `cards can-upload <event>` before each, 48 h cooldown after a warning;
-   never relax them). It uses the helper browser and never asks.
+   never relax them). It uses whichever browser goat-schedule picks from `upload_browser` (an
+   OS-job (terminal) run uses the helper browser), and never asks.
 6. **Results.** Run `goat-review` (`scheduled` → `posted` for posts found live, `scheduled` →
    `failed` for posts not live 24 h after their time).
 7. **Audit.** If `last_audit` is 7 or more days ago (or missing), run `goat-audit`.

@@ -25,7 +25,9 @@ main session; never hand the publish to a subagent.
 ## Which flow
 
 Read `~/.goat-academy/state.json` (create the folder and file if missing) and the plugin version
-from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (`version`).
+from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (`version`). `setup_steps.app` is recorded
+only with the card tool, never by hand: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step app`
+(add `--skipped` for skipped).
 
 - The message comes from the GOAT студи app: go to "Message from the app".
 - No `app_url`: **Install**.
@@ -40,8 +42,8 @@ from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (`version`).
 If you have no `Artifact` tool, the publish is refused because artifacts or desktop apps are
 unavailable in this account, or the member's Claude desktop app is not installed, stop the flow.
 Tell the member in Mongolian that the studio works fully in chat: say "самбар" and run
-`node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" board`, then show the result. Set
-`setup_steps.app` to `"skipped"` in `state.json`. Do not retry.
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" board`, then show the result. Record the step as
+skipped: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step app --skipped`. Do not retry.
 
 ## Install
 
@@ -70,8 +72,9 @@ Tell the member in Mongolian that the studio works fully in chat: say "самб�
 6. Ask them to say what the board shows. With full access they see the board with their cards. A
    "Зөвхөн харах горим" banner means access is not on yet: repeat step 5. «Студи хараахан
    тохируулаагүй байна» means `/goat-setup` has not run: do that next.
-7. When the board shows, set `setup_steps.app` to today's local date (`YYYY-MM-DD`). If they
-   stop halfway, leave `setup_steps.app` unset: the next run resumes at step 5.
+7. When the board shows, record the step (it writes today's local date):
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step app`. If they stop halfway, leave
+   `setup_steps.app` unset: the next run resumes at step 5.
 
 ## Open
 
@@ -94,8 +97,8 @@ Used when the hook says the plugin version differs from `app_version`, or when a
 
 ## Editing state.json
 
-Read the whole file first, change only your keys (`app_url`, `app_version`, `setup_steps.app`),
-and write back every other key unchanged. Write to a temp file and rename.
+Read the whole file first, change only your keys (`app_url`, `app_version`), and write back every
+other key unchanged. Write to a temp file and rename. `setup_steps.app` goes through `cards.mjs step`.
 
 ## Message from the app
 

@@ -26,6 +26,12 @@ audit; give it its own data folder `~/.goat-academy/audit/<handle>/`.
 
 ## 2. Collect (Claude's built-in browser, logged in)
 
+**Cooldowns first.** Read `state.json`. Do not open a platform whose `cooldown_until` or
+`read_cooldown_until` is in the future (for Instagram, `cooldown_until.meta` counts too). Skip it,
+say so in the summary (and in the run report when goat-autopilot runs this), and leave that
+platform's lenses as last week's or `none`. If both are cooling down, skip the audit this run and
+leave `last_audit` unchanged.
+
 Open `https://www.instagram.com/<handle>/` and read with snapshots:
 - name, bio (exact text), link, followers, following, post count, category, highlights
   (names, in order);
@@ -38,7 +44,8 @@ Compute the usual views (median of reels older than 7 days) and winners (≥ 2x 
 
 Go slowly (WORKSPACE.md browser rules). If logged out or blocked: use what the public page
 shows, and mark the lenses that need post data as `none` with a clear note. Never invent a
-number.
+number. A warning, captcha or "unusual activity": stop, write `cooldown_until.<platform>` = now +
+48 h (ISO) in `state.json` (change only that key), and use what was already read.
 
 ## 3. Score with the Jun Yuh brain
 

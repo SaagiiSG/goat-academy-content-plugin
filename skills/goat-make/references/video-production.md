@@ -60,9 +60,12 @@ expect clips in `raw/`. So for post `posts/<id>/`:
    background or with a 10-minute timeout, and never restart an interrupted download.
 5. Copy the result (`output/<look>.mp4`) to `posts/<id>/video.mp4`.
 
-For `animate`: run it inside `posts/<id>/` too. **Before spending:** check the price with the
-skill's `KIE price` / `KIE credits` commands, and stay within the member's monthly video
-budget in `profile.md` (track spend in `~/.goat-academy/spend.md`: date, post, credits). In
+For `animate`: run it inside `posts/<id>/` too, and copy the finished video to
+`posts/<id>/video.mp4` (the same result path as the looks). **Before spending:** check goat-make
+step 3 option 3 ("Never pay twice": an existing `video.mp4` or a `spend.md` row for this card means
+no new paid render), then check the price with the skill's `KIE price` / `KIE credits` commands, and
+stay within the member's monthly video budget in `profile.md` (track spend in
+`~/.goat-academy/spend.md`: date, post, credits). In
 learning mode always show the animatic (free still-frame cut) and get a yes before paying for
 video generation. In autonomous mode, go ahead within budget; if the budget would be
 exceeded, make that post a carousel and tell the member.
@@ -81,10 +84,13 @@ with Pillow, and ffmpeg. `goat-setup` installs them with the member's OK.
 
 ## Fallbacks
 
-- Look plugin missing or a render fails twice → make the post a carousel this week, keep the
-  clip in `raw/` for next time, and tell the member.
-- No clip for a `video-member` post → filming card (what to film: phone upright, chest up,
-  hold still 2–3 s on anything that gets a drawing, quiet room) and swap in a carousel.
+- Look plugin missing or a render fails twice → make the post a carousel this week with goat-make
+  step 3 option 4 (`cards.mjs media <id> carousel …`; a TikTok-only card goes to `waiting` there
+  instead), keep the clip in `raw/` for next time, and tell the member.
+- No clip for a `video-member` post → follow goat-make step 3 in order. A filming card (what to
+  film: phone upright, chest up, hold still 2–3 s on anything that gets a drawing, quiet room)
+  sends the card to `waiting`, and nothing else is made for it. Without a filming card, swap in a
+  carousel with step 3 option 4 (`cards.mjs media <id> carousel …`).
 - No kie.ai key or budget → don't plan `video-ai` posts.
 
 ## Check after rendering
