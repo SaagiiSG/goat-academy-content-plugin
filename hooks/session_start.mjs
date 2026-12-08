@@ -49,7 +49,12 @@ export async function decide(home, now) {
   const hasProfile = await exists(join(home, "profile.md"));
   let state = {};
   try { state = await readState(home); } catch { /* corrupt state: treat as empty, never overwrite it */ }
-  if (!hasProfile) return firstSession(home, state);
+  if (!hasProfile) {
+    // A stop inside step 1 (pastes saved, or a step recorded) is a resume, not a new guided session.
+    if (await exists(join(home, "sources")) || Object.keys(state.setup_steps ?? {}).length)
+      return 'The first sitting stopped inside "business" (no profile.md yet). Offer in one Mongolian line to continue /goat-setup; it resumes there and re-asks nothing already saved.';
+    return firstSession(home, state);
+  }
 
   const notes = [];
   const steps = state.setup_steps;
@@ -77,6 +82,9 @@ export async function decide(home, now) {
       notes.push(autonomous
         ? "The content plan is due (none, or it ends within 7 days) and the member granted autonomous mode. Unless they asked for something else, tell them in one Mongolian line, then run goat-plan."
         : "The content plan is due (none, or it ends within 7 days). Offer in one Mongolian line to plan the next 4 weeks now (/goat-plan).");
+    const toUpload = cards.filter(c => c.status === "approved" && Object.values(c.uploaded ?? {}).some(v => v === null));
+    if (toUpload.length)
+      notes.push(`${toUpload.length} approved post${toUpload.length > 1 ? "s wait" : " waits"} for upload: offer /goat-schedule in one Mongolian line.`);
     const dueIdeas = cards.filter(c => c.status === "idea" && c.date && c.date <= addDays(today, 3));
     if (dueIdeas.length)
       notes.push(`${dueIdeas.length} idea post${dueIdeas.length > 1 ? "s are" : " is"} dated within 3 days (${dueIdeas.map(c => c.id).join(", ")}). Offer in one Mongolian line to prepare them with /goat-week.`);
@@ -92,7 +100,7 @@ export async function decide(home, now) {
 
   if (setupFinished && (state.mode ?? "learning") === "learning" && !state.autonomy_asked &&
       cards.filter(c => ["approved", "scheduled", "posted"].includes(c.status)).length >= 8)
-    notes.push("The member has 8 approved posts, so learning mode is over. Show what was learned and ask once, in Mongolian, whether the studio may run on its own (autonomy), as goat-week step 4 describes.");
+    notes.push("The member has 8 approved posts, so learning mode is over. Show what was learned and ask once, in Mongolian, whether the studio may run on its own (autonomy), as goat-make's Before you start section describes.");
 
   try {
     const version = JSON.parse(await readFile(pluginJson, "utf8")).version;

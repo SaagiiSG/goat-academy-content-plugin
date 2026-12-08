@@ -60,10 +60,29 @@ test("due idea cards offer goat-week", async () => {
   const h = await home(done, {files: {...planFile("2027-02-01"), ...cardFiles([["p0001", {date: "2026-12-09"}]])}});
   assert.match(await decide(h, now), /goat-week/);
 });
-test("autonomy asked after 8 approvals", async () => {
+test("autonomy asked after 8 approvals, pointing at goat-make", async () => {
   const st = ["approved", "approved", "approved", "scheduled", "scheduled", "posted", "posted", "approved"];
   const h = await home(done, {files: {...planFile("2027-02-01"), ...cardFiles(st.map((s, i) => ["p000" + (i + 1), {status: s}]))}});
-  assert.match(await decide(h, now), /on its own|autonomy/);
+  const m = await decide(h, now);
+  assert.match(m, /on its own|autonomy/); assert.match(m, /goat-make/); assert.doesNotMatch(m, /goat-week step 4/);
+});
+test("approved cards with an open upload offer goat-schedule, only after setup", async () => {
+  const files = {...planFile("2027-02-01"), ...cardFiles([
+    ["p0001", {status: "approved", uploaded: {meta: null, tiktok: "2026-12-08T20:00"}}],
+    ["p0002", {status: "approved", uploaded: {meta: null}}],
+    ["p0003", {status: "approved", uploaded: {meta: "2026-12-09T12:30"}}],
+    ["p0004", {status: "scheduled", uploaded: {meta: null}}]])};
+  assert.match(await decide(await home(done, {files}), now), /2 approved posts wait for upload[\s\S]*\/goat-schedule/);
+  assert.doesNotMatch(await decide(await home({setup_steps: {business: "x"}}, {files}), now), /goat-schedule/);
+});
+test("a stop inside step 1 resumes and does not use up a guided session", async () => {
+  for (const opts of [{files: {"sources/chat-memory.md": "x"}}, {state: {setup_steps: {business: null}}}]) {
+    const h = await home(opts.state, {profile: false, files: opts.files ?? {}});
+    const m = await decide(h, now);
+    assert.match(m, /continue \/goat-setup/); assert.doesNotMatch(m, /not started|FIRST/);
+    const st = JSON.parse(await readFile(join(h, "state.json"), "utf8").catch(() => "{}"));
+    assert.equal(st.guided_sessions, undefined);
+  }
 });
 test("app update offered after a plugin update", async () => {
   const f = planFile("2027-02-01");
