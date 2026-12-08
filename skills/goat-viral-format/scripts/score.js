@@ -8,7 +8,9 @@
 // [ { "platform": "tiktok", "account": "name", "followers": "6,953" | 6953,
 //     "posts": [ { "url": "...", "views": "12.3K" | 12300, "young": false, "pinned": false } ] } ]
 //  - views/followers may be strings as shown on the page ("1.2M", "85.8K", "12,345", "1,2 млн").
-//  - mark posts younger than 7 days as young:true (or leave out); pinned posts are scored but flagged.
+//  - posts younger than 7 days (young:true, or a "date": "YYYY-MM-DD" less than 7 days old) and pinned posts
+//    (pinned:true; null = unknown = not pinned) are left out of the median and can never win.
+//  - input may also be {accounts, stopped, errors}; stopped and errors are carried to the output.
 const fs = require("fs");
 
 function num(v) {
@@ -32,40 +34,57 @@ function median(a) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-const args = process.argv.slice(2);
-const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const input = args.find(a => !a.startsWith("--") && !/^\d/.test(a));
-if (!input) { console.error("usage: node score.js input.json [--max-followers 100000] [--threshold 3] [--min-posts 8] [--out scored.json]"); process.exit(1); }
-const MAX = +opt("--max-followers", 100000), TH = +opt("--threshold", 3), MIN = +opt("--min-posts", 8);
-const out = opt("--out", input.replace(/\.json$/, "") + ".scored.json");
+const DAY = 864e5;
 
-const accounts = JSON.parse(fs.readFileSync(input, "utf8"));
-const viral = [];
-for (const a of accounts) {
-  a.followers = num(a.followers);
-  a.small_account = a.followers !== null && a.followers <= MAX;
-  for (const p of a.posts || []) p.views = num(p.views);
-  const settled = (a.posts || []).filter(p => p.views && !p.young);
-  a.usual_views = median(settled.map(p => p.views));
-  a.note = settled.length < MIN ? `only ${settled.length} settled videos (< ${MIN}); not scored` : null;
-  for (const p of a.posts || []) {
-    p.outlier = null;
-    if (!a.note && p.views && !p.young) {
-      const others = settled.filter(q => q !== p).map(q => q.views);
-      const med = median(others);
-      if (med) p.outlier = Math.round((p.views / med) * 10) / 10;
+function scoreAccounts(input, { maxFollowers = 100000, threshold = 3, minPosts = 8, now = new Date() } = {}) {
+  const accounts = Array.isArray(input) ? input : input.accounts || [];
+  const viral = [];
+  for (const a of accounts) {
+    a.followers = num(a.followers);
+    a.small_account = a.followers !== null && a.followers <= maxFollowers;
+    for (const p of a.posts || []) {
+      p.views = num(p.views);
+      // date is YYYY-MM-DD, parsed as UTC midnight
+      if (p.young === undefined && p.date) p.young = now - new Date(p.date) < 7 * DAY;
+      if (p.pinned === true) p.excluded = "pinned";
     }
-    p.views_per_follower = a.followers && p.views ? Math.round((p.views / a.followers) * 10) / 10 : null;
-    p.viral = !!(a.small_account && p.outlier && p.outlier >= TH);
-    if (p.viral) viral.push({ ...p, account: a.account, platform: a.platform, followers: a.followers, usual_views: a.usual_views });
+    const settled = (a.posts || []).filter(p => p.views && !p.young && !p.excluded);
+    a.usual_views = median(settled.map(p => p.views));
+    a.note = settled.length < minPosts ? `only ${settled.length} settled videos (< ${minPosts}); not scored` : null;
+    for (const p of a.posts || []) {
+      p.outlier = null;
+      if (!a.note && p.views && !p.young && !p.excluded) {
+        const med = median(settled.filter(q => q !== p).map(q => q.views));
+        if (med) p.outlier = Math.round((p.views / med) * 10) / 10;
+      }
+      p.views_per_follower = a.followers && p.views ? Math.round((p.views / a.followers) * 10) / 10 : null;
+      p.viral = !!(a.small_account && p.outlier && p.outlier >= threshold);
+      if (p.viral) viral.push({ ...p, account: a.account, platform: a.platform, followers: a.followers, usual_views: a.usual_views });
+    }
   }
+  viral.sort((x, y) => y.outlier - x.outlier);
+  return {
+    rules: { max_followers: maxFollowers, threshold, min_posts: minPosts, baseline: "median of the account's other settled videos" },
+    accounts, viral, stopped: input.stopped ?? null, errors: input.errors ?? [],
+  };
 }
-fs.writeFileSync(out, JSON.stringify({ rules: { max_followers: MAX, threshold: TH, min_posts: MIN, baseline: "median of the account's other settled videos" }, accounts }, null, 2));
-viral.sort((x, y) => y.outlier - x.outlier);
-console.log(`${viral.length} viral posts (small account, >= ${TH}x usual) -> ${out}`);
-for (const p of viral.slice(0, 40))
-  console.log(`${String(p.outlier).padStart(6)}x ${String(p.views.toLocaleString("en")).padStart(11)} views (usual ${Math.round(p.usual_views).toLocaleString("en")}) ${p.platform} @${p.account} [${p.followers.toLocaleString("en")}] ${p.pinned ? "(pinned) " : ""}${p.url}`);
-const big = accounts.filter(a => a.followers !== null && !a.small_account).map(a => a.account);
-if (big.length) console.log(`skipped big accounts: ${big.join(", ")}`);
-const unknown = accounts.filter(a => a.followers === null).map(a => a.account);
-if (unknown.length) console.log(`follower count missing (not counted as small): ${unknown.join(", ")}`);
+
+module.exports = { scoreAccounts, num, median };
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
+  const file = args.find(a => !a.startsWith("--") && !/^\d/.test(a));
+  if (!file) { console.error("usage: node score.js input.json [--max-followers 100000] [--threshold 3] [--min-posts 8] [--out scored.json]"); process.exit(1); }
+  const out = opt("--out", file.replace(/\.json$/, "") + ".scored.json");
+  const r = scoreAccounts(JSON.parse(fs.readFileSync(file, "utf8")), { maxFollowers: +opt("--max-followers", 100000), threshold: +opt("--threshold", 3), minPosts: +opt("--min-posts", 8) });
+  fs.writeFileSync(out, JSON.stringify(r, null, 2));
+  console.log(`${r.viral.length} viral posts (small account, >= ${r.rules.threshold}x usual) -> ${out}`);
+  for (const p of r.viral.slice(0, 40))
+    console.log(`${String(p.outlier).padStart(6)}x ${String(p.views.toLocaleString("en")).padStart(11)} views (usual ${Math.round(p.usual_views).toLocaleString("en")}) ${p.platform} @${p.account} [${p.followers.toLocaleString("en")}] ${p.url}`);
+  const big = r.accounts.filter(a => a.followers !== null && !a.small_account).map(a => a.account);
+  if (big.length) console.log(`skipped big accounts: ${big.join(", ")}`);
+  const unknown = r.accounts.filter(a => a.followers === null).map(a => a.account);
+  if (unknown.length) console.log(`follower count missing (not counted as small): ${unknown.join(", ")}`);
+  if (r.stopped) console.log(`stopped: ${r.stopped}`);
+}
