@@ -13,9 +13,48 @@ class FreeFetch(unittest.TestCase):
         self.assertIsNone(tiktok_followers([]))
 
     def test_tiktok_post_thumb_from_raw_cover(self):
-        raw = {"1": "https://x/c.jpg"}  # id -> video.cover, built in scan_tiktok
+        raw = {"1": {"id": "1", "video": {"cover": "https://x/c.jpg"}}}  # id -> raw item, built in scan_tiktok
         self.assertEqual(_post({"id": "1", "url": "u"}, raw)["thumb"], "https://x/c.jpg")
         self.assertIsNone(_post({"id": "2", "url": "u"}, raw)["thumb"])
+
+    def test_tiktok_pinned_from_raw_item(self):
+        raw = {"1": {"id": "1", "isPinnedItem": True}, "2": {"id": "2", "isPinnedItem": False}, "3": {"id": "3"}}
+        self.assertIs(_post({"id": "1"}, raw)["pinned"], True)
+        self.assertIs(_post({"id": "2"}, raw)["pinned"], False)
+        self.assertIs(_post({"id": "3"}, raw)["pinned"], False)
+        self.assertIsNone(_post({"id": "9"}, raw)["pinned"])  # unmatched: unknown
+        self.assertIsNone(_post({"id": "1"})["pinned"])
+
+    def test_max_accounts_is_capped_whatever_is_passed(self):
+        ok = lambda acc, limit: (10, [])
+        accs = [f"a{i}" for i in range(30)]
+        r = scan("instagram", accs, max_accounts=99, scanner=ok, sleep=NOSLEEP)
+        self.assertEqual(len(r["accounts"]), 17)
+        self.assertEqual(r["not_scanned"], accs[17:])
+        self.assertEqual(len(scan("tiktok", accs, max_accounts=99, scanner=ok, sleep=NOSLEEP)["accounts"]), 25)
+        self.assertEqual(len(scan("tiktok", accs, max_accounts=5, scanner=ok, sleep=NOSLEEP)["accounts"]), 5)
+
+    def test_three_errors_in_a_row_count_as_a_block(self):
+        def fake(acc, limit):
+            if acc in ("b", "c", "d"):
+                raise ValueError("Unable to extract")
+            return 10, []
+        r = scan("tiktok", ["a", "b", "c", "d", "e", "f"], scanner=fake, sleep=NOSLEEP)
+        self.assertEqual(r["stopped"], "tiktok blocked at @d (3 errors in a row)")
+        self.assertEqual(r["not_scanned"], ["e", "f"])
+        self.assertEqual([e["account"] for e in r["errors"]], ["b", "c", "d"])
+        self.assertEqual([a["account"] for a in r["accounts"]], ["a"])
+
+    def test_errors_broken_by_a_read_or_not_found_do_not_block(self):
+        def fake(acc, limit):
+            if acc.startswith("x"):
+                raise ValueError("boom")
+            if acc == "nf":
+                raise NotFound(acc)
+            return 10, []
+        r = scan("tiktok", ["x1", "x2", "ok", "x3", "x4", "nf", "x5", "x6", "big"], scanner=fake, sleep=NOSLEEP)
+        self.assertIsNone(r["stopped"])
+        self.assertEqual(len(r["errors"]), 7)
 
     def test_block_words(self):
         self.assertTrue(is_block_error("HTTP Error 429: Too Many Requests"))

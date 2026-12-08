@@ -34,11 +34,11 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" sc
 
 - TikTok: yt-dlp, нэвтрэлтгүй. Instagram: `scripts/ig_reels.py` (нэвтрээгүй Reels хуудсыг
   curl_cffi-аар уншина). Ямар ч cookie, session, нууц үг хэрэггүй.
-- Аккаунт хооронд 4–8 секунд хүлээнэ. Хамгийн ихдээ TikTok 25, Instagram 17 аккаунт, хоёр үе шат хамт (`--max-accounts`-ийг үргэлж заа).
+- Аккаунт хооронд 4–8 секунд хүлээнэ. Хамгийн ихдээ TikTok 25, Instagram 17 аккаунт, хоёр үе шат хамт (`--max-accounts`-ийг үргэлж заа; скрипт өөрөө ч энэ тоогоор хязгаарладаг).
 - `raw.json`-д: `accounts`, `stopped`, `errors` (`[{account, error}]`), `skipped_big`,
   `not_scanned`. Байхгүй тоо `null`, таамаг биш.
-- TikTok бичлэгт pinned тэмдэг байдаггүй (`pinned: null`). yt-dlp шинэ бичлэгийг эхэнд нь
-  буцаадаг.
+- TikTok бичлэгийн `pinned` нь raw item-ийн `isPinnedItem` (`true`/`false`); raw item таарахгүй бол
+  `null`. yt-dlp шинэ бичлэгийг эхэнд нь буцаадаг.
 - Instagram reel-д caption (`""`) ба duration (`null`) байхгүй, уншилт нэвтрээгүй тул.
 - Платформ бүрт нэг ажиллуулалтад **НЭГ** scan дуудлага, Bash `run_in_background`-тай. Дуудлагад
   хоёр үе шатны (дэлхий, дараа нь Монгол) бүх handle байна, дэлхийнх нь эхэнд. Хязгаар хоёр
@@ -77,8 +77,9 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/score.js" raw.json 
 
 ## 5. Блок ба 48 цагийн дүрэм
 
-Скан эхний блок (429, captcha, нэвтрэх хана) дээр зогсоод `stopped: "<платформ> blocked at
-@<acc>"` гэж бичнэ, уншсан бүхнээ хадгална. **Дахин оролдохгүй**, тэр платформ дээр хоёр дахь scan
+Скан эхний блок (429, captcha, нэвтрэх хана, эсвэл "not found"-оос өөр дараалсан 3 алдаа) дээр
+зогсоод `stopped: "<платформ> blocked at @<acc>"` (3 алдааных бол ард нь `(3 errors in a row)`) гэж
+бичнэ, уншсан бүхнээ хадгална. **Дахин оролдохгүй**, тэр платформ дээр хоёр дахь scan
 эхлүүлэхгүй. `stopped` харсан даруйдаа `cooldown_until`-г бич. Тэр платформд **48 цаг**
 хүлээнэ: `~/.goat-academy/state.json` → `cooldown_until.<платформ>` (`tiktok` эсвэл
 `instagram`) = одооноос +48 цагийн ISO цаг. Тэр хүртэл тэр платформыг скан ч, browser-оор ч

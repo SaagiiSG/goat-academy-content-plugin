@@ -151,12 +151,13 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/score.js" ~/.goat-a
 хавтас) ашигла. Дэлгэрэнгүй, алдааны тайлбар: `references/tools.md`.
 
 **Хязгаар (дүрэм, бүү зөрчи):** нэг ажиллуулалтад TikTok 25, Instagram 17 аккаунт (хоёр үе шат хамт), аккаунт
-бүрээс ≤ 30 бичлэг. Хөндлөнгийн ямар ч арга (өөр скрипт, member-ийн cookie) ашиглаж
+бүрээс ≤ 30 бичлэг. Скрипт өөрөө `--max-accounts`-ийг TikTok 25, Instagram 17-оор хязгаарладаг. Хөндлөнгийн ямар ч арга (өөр скрипт, member-ийн cookie) ашиглаж
 хурдасгаж болохгүй.
 
 **Скан юу буцаадаг:** `accounts`, `stopped`, `errors` (`[{account, error}]`), `skipped_big`
 (100K-аас том тул алгассан), `not_scanned` (хязгаар эсвэл блок болсон тул уншаагүй).
-- **`stopped` хоосон биш бол** (`"<платформ> blocked at @<acc>"`): тэр цэгээс скан зогссон.
+- **`stopped` хоосон биш бол** (`"<платформ> blocked at @<acc>"`, эсвэл дараалсан 3 алдаа:
+  `"<платформ> blocked at @<acc> (3 errors in a row)"`): тэр цэгээс скан зогссон.
   Тайланд хаана зогссоныг, хэдэн аккаунт уншсаныг хэл. **Дахин оролдохгүй.** Тэр платформ дээр
   **48 цаг** хүлээнэ: `state.json` → `cooldown_until.<платформ>`-д одооноос +48 цагийн ISO
   цагийг бич (`tiktok` эсвэл `instagram`). `stopped` харсан даруйдаа, өөр юм хийхээс өмнө үүнийг
@@ -172,8 +173,8 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/score.js" ~/.goat-a
 - Instagram reel-ийн **caption хоосон (`""`) ба duration `null`** байдаг (logged out уншилт).
   Тэдгээрийг зохиохгүй: формат задлахдаа `thumb` (cover) зургийг харна (3d). Бичлэг бүрт `thumb`
   байна (TikTok дээр raw item таарахгүй бол `null`).
-- TikTok-д pinned тэмдэг байдаггүй (`pinned: null`, pin хийгдээгүй гэж тооцогдоно). yt-dlp
-  шинэ бичлэгийг эхэнд нь буцаадаг.
+- TikTok-ийн pinned тэмдгийг raw item-ийн `isPinnedItem`-ээс уншина (`pinned: true/false`; raw item
+  таарахгүй бол `null`, pin хийгдээгүй гэж тооцогдоно). yt-dlp шинэ бичлэгийг эхэнд нь буцаадаг.
 
 ### 3c. Нөөц: Claude-ийн built-in browser
 

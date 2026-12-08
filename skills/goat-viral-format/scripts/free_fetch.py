@@ -8,8 +8,9 @@ The free stack (nothing here costs money or needs a login):
     TikTok    -> yt-dlp (open source), logged out.
     Instagram -> ig_reels.py in this folder: the logged-out Reels page, read with curl_cffi.
 No paid scrapers, no cookies or sessions from any browser.
-At most 25 accounts per platform per run, 4-8 seconds apart. The run stops at the FIRST
-block (429, captcha, login wall) and keeps everything it already read.
+At most 25 TikTok / 17 Instagram accounts per run (clamped here, whatever --max-accounts says),
+4-8 seconds apart. The run stops at the FIRST block (429, captcha, login wall, or 3 errors in a
+row) and keeps everything it already read.
 A missing number is null, never a guess. score.js is the only scorer:
 
     uv run free_fetch.py scan tiktok acc1 acc2 --out raw.json
@@ -21,6 +22,8 @@ from datetime import datetime, timezone
 from ig_reels import Blocked, NotFound  # ig_reels has no top-level third-party imports
 
 BLOCK_WORDS = ("429", "too many requests", "captcha", "rate limit", "blocked", "login required")
+MAX_ACCOUNTS = {"tiktok": 25, "instagram": 17}  # per run, whatever is passed; Instagram blocked at 18 in the 2026-12-08 check
+ERRORS_IN_A_ROW = 3  # a soft block: the platform answers, but nothing reads
 
 
 def log(msg):
@@ -40,15 +43,16 @@ def tiktok_followers(raw_items):
     return None
 
 
-def _post(e, covers=None):
+def _post(e, raw_by_id=None):
     ts = e.get("timestamp")
+    item = (raw_by_id or {}).get(str(e.get("id")))  # None when no raw item matches
     return {
         "url": e.get("webpage_url") or e.get("url"),
         "views": e.get("view_count"), "likes": e.get("like_count"), "comments": e.get("comment_count"),
         "date": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d") if ts else None,
-        "pinned": None,  # yt-dlp gives no pinned flag; score.js reads None as not pinned
+        "pinned": None if item is None else bool(item.get("isPinnedItem")),  # score.js reads None as not pinned
         "caption": (e.get("description") or e.get("title") or "")[:300],
-        "thumb": (covers or {}).get(str(e.get("id"))),  # None when no raw item matches
+        "thumb": None if item is None else (item.get("video") or {}).get("cover"),
         "duration_s": e.get("duration"),
     }
 
@@ -73,8 +77,8 @@ def scan_tiktok(username, limit):
         raise
     finally:
         tiktok.TikTokBaseIE._parse_aweme_video_web = orig
-    covers = {str(r.get("id")): (r.get("video") or {}).get("cover") for r in raw if isinstance(r, dict)}
-    posts = [_post(e, covers) for e in (info or {}).get("entries") or [] if e][:limit]
+    raw_by_id = {str(r.get("id")): r for r in raw if isinstance(r, dict)}
+    posts = [_post(e, raw_by_id) for e in (info or {}).get("entries") or [] if e][:limit]
     return tiktok_followers([r for r in raw if isinstance(r, dict)]), posts
 
 
@@ -85,6 +89,8 @@ def scan_instagram(username, limit):
 
 def scan(platform, accounts, limit=30, max_accounts=25, max_followers=100000, scanner=None, sleep=time.sleep):
     scanner = scanner or (scan_tiktok if platform == "tiktok" else scan_instagram)
+    max_accounts = min(max_accounts, MAX_ACCOUNTS[platform])
+    in_a_row = 0
     out = {"platform": platform, "fetched_at": datetime.now(timezone.utc).isoformat(), "stopped": None,
            "errors": [], "skipped_big": [], "not_scanned": list(accounts[max_accounts:]), "accounts": []}
     for i, acc in enumerate(accounts[:max_accounts]):
@@ -98,11 +104,18 @@ def scan(platform, accounts, limit=30, max_accounts=25, max_followers=100000, sc
             out["not_scanned"] = list(accounts[i + 1:])
             break
         except NotFound:
+            in_a_row = 0
             out["errors"].append({"account": acc, "error": "not found"})
             continue
         except Exception as e:  # a changed page must never crash the run
             out["errors"].append({"account": acc, "error": f"{type(e).__name__}: {e}"[:300]})
+            in_a_row += 1
+            if in_a_row >= ERRORS_IN_A_ROW:
+                out["stopped"] = f"{platform} blocked at @{acc} ({ERRORS_IN_A_ROW} errors in a row)"
+                out["not_scanned"] = list(accounts[i + 1:])
+                break
             continue
+        in_a_row = 0
         if followers is not None and followers > max_followers:
             out["skipped_big"].append({"account": acc, "followers": followers})
             continue
