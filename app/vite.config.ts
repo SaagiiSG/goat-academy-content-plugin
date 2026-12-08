@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: { "react/jsx-runtime": "/src/jsx-shim.ts", "@": "/src" },
   },
+  server: { fs: { allow: [".."] } }, // R4: dev server imports ../scripts/lib/card-core.mjs
   build: {
     outDir: "../skills/goat-studio/assets",
     emptyOutDir: false,
