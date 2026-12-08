@@ -21,7 +21,9 @@ a missing value is written as `unknown`.
 Call the card tool as `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" <cmd> ...`. Every status
 change goes through `set`, always with `--by claude`. Never edit a `card.json` by hand.
 The only moves this skill makes: `idea` → `draft`, `draft` → `approved`, `idea` → `waiting`,
-`draft` → `waiting`, `waiting` → `draft`, and `draft` → `skipped` when the member skips in chat. An `idea` can not jump straight to `approved`.
+`draft` → `waiting`, `waiting` → `idea`, and `draft` → `skipped` when the member skips in chat.
+`waiting` → `waiting` is illegal, so a card in `waiting` that is going to be re-made first goes
+`set <id> idea --by claude --note "<what changed>"`; after that it is an ordinary idea card. An `idea` can not jump straight to `approved`.
 
 ## Before you start
 
@@ -46,13 +48,18 @@ other cards or files because of it.
 
 | `kind` | What you do |
 |---|---|
-| `change` | Re-make `card` using `text` as the change. Card in `draft`: remake, it stays `draft`. Card in `idea`: make it as in steps 2-6 |
-| `answer` | `text` is the answer to the card's `waiting_on`. Write it into the card's `script.md` notes, then make the card as in steps 2-6. A card still `waiting` goes straight to `draft` (allowed); one the app already moved to `idea` goes the normal way |
+| `change` | Re-make `card` using `text` as the change. Card in `draft`: remake, it stays `draft`. Card in `idea`: make it as in steps 2-6. Card in `waiting`: `set idea` first (see above), then as `idea` |
+| `answer` | `text` is the answer to the card's `waiting_on`. Write it into the card's `script.md` notes, then make the card as in steps 2-6 |
 | `footage` | New clips are in `posts/<id>/raw/`. Re-make the card with them (step 3 order, now with these clips first) |
 | `make-next` | Make the next due card (step 2, the first one) |
 
 A request for a card that does not exist, or whose status does not fit (for example `posted`),
 is not done: tell the member in one line, then move the file anyway.
+
+Requests from the app normally arrive with the card already in `idea`, because the app moves it
+there before queueing. If the card is still `waiting` (a request written by hand), run
+`set <id> idea --by claude --note "<what changed>"` before re-making it, so every later move
+(`waiting` again for a new question, `draft`) is legal.
 
 When a request is handled, move it with `mv` (Windows: `move`) to `~/.goat-academy/requests/done/`
 (create the folder if missing). Never delete a request file.
@@ -90,11 +97,17 @@ member's own footage, take the first option that works:
    the file, never ask for a key in chat). Check the price first with the skill's `KIE price` /
    `KIE credits` commands and add up this month's rows in `spend.md`. If the price would go
    over the budget, or the budget or key is unknown, skip this option.
-4. **A carousel** from the same script.
+4. **A carousel** from the same script. Before making the media, change the card so it can
+   still be scheduled (a carousel can not keep a TikTok slot unless TikTok photo posts are
+   confirmed in `profile.md` Content):
+   ```
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" media <id> carousel --platforms <the card's platforms minus tiktok, unless TikTok photo posts are confirmed> --by claude --note "<why>"
+   ```
+   It only works on `idea`, `draft` or `waiting` cards and only drops platforms. Never hand-edit
+   `card.json`.
 
 Unattended, or the card is due within 2 days: never take option 2. Fall down the list.
-Whenever the media changes from what the card says, write it in the history note of the next
-`set` (`--note "media: video-member → carousel, no clip"`).
+The `media` command writes the media change into the card's history; use `--note` for the reason.
 
 ## Step 4: Make the media
 
@@ -147,7 +160,7 @@ Otherwise:
   the member what was made.
 
 A card that was already `draft` (a `change` request) stays `draft`; it is not set to `draft`
-again. A card that was `waiting` (an `answer`) goes `waiting` → `draft`, then on in autonomous mode.
+again. A card that was `waiting` was set to `idea` first (Step 1), so it takes the normal path above.
 
 ## Step 7: Review in chat
 

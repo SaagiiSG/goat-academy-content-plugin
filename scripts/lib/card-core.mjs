@@ -46,6 +46,18 @@ export function applyStatus(card, to, {by, now, note, waitingOn, expectedFrom}) 
   };
 }
 
+export function changeMedia(card, media, platforms, {by, now, note}) {
+  if (!["idea", "draft", "waiting"].includes(card.status)) throw new Error("media change needs idea, draft or waiting");
+  if (!["carousel", "video-member", "video-ai"].includes(media)) throw new Error(`unknown media ${media}`);
+  const events = eventsFor(platforms);
+  for (const e of events) if (!(e in card.uploaded)) throw new Error(`cannot add event ${e}`);
+  const keep = o => Object.fromEntries(events.filter(e => e in (o ?? {})).map(e => [e, o[e]]));
+  return {
+    ...card, media, platforms, times: keep(card.times), uploaded: keep(card.uploaded),
+    history: [...card.history, historyLine(now, by, card.status, card.status, `media: ${card.media} → ${media}; platforms: ${platforms.join(",")}` + (note ? ` · ${note}` : ""))],
+  };
+}
+
 export function markUploaded(card, event, publishAt, {by, now}) {
   if (!(event in card.uploaded)) throw new Error(`unknown event ${event}`);
   if (!publishAt) throw new Error("publishAt needed");

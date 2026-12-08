@@ -99,6 +99,7 @@ and is then renamed; a change that races another writer fails with `stale: ...`.
 ```
 node "<plugin root>/scripts/cards.mjs" new <file.json|->
 node "<plugin root>/scripts/cards.mjs" set <id> <status> --by <who> [--note t] [--waiting-on t] [--expect s]
+node "<plugin root>/scripts/cards.mjs" media <id> <media> --platforms a,b --by <who> [--note t]
 node "<plugin root>/scripts/cards.mjs" list [--status a,b] [--plan id] [--due-days n] [--json]
 node "<plugin root>/scripts/cards.mjs" board
 node "<plugin root>/scripts/cards.mjs" plan-slots --start D [--weeks 4] --per-week N --events meta,tiktok
@@ -107,7 +108,7 @@ node "<plugin root>/scripts/cards.mjs" can-upload <event>
 node "<plugin root>/scripts/cards.mjs" uploaded <id> <event> <publish_at> --by <who>
 ```
 
-`set ... waiting` needs `--waiting-on`. `--expect <status>` refuses the change if the card is no longer
+`set ... waiting` needs `--waiting-on`. `media` changes `media` and `platforms` of an `idea`, `draft` or `waiting` card; it can only drop events, never add one. `--expect <status>` refuses the change if the card is no longer
 in that status. `uploaded` records the event on the card and in `state.json`; when every event of an
 `approved` card is uploaded, the card becomes `scheduled`.
 

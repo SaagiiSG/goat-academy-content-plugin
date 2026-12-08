@@ -33,4 +33,5 @@ For each slide:
 Then look at slide 1 and one middle slide yourself (Read the PNG) to check nothing is cut
 off or overlapping. Fix and re-render if needed.
 
-TikTok accepts the same images as a photo post; use them as-is.
+TikTok photo posts use the same images as-is, but only when the member confirmed them in setup
+(`profile.md` Content). Otherwise carousels go to Instagram + Facebook only.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newCard, applyStatus, eventsFor, markUploaded, boardSummary, columnOf, historyLine, STATUSES, TRANSITIONS, COLUMNS } from "../scripts/lib/card-core.mjs";
+import { newCard, applyStatus, eventsFor, markUploaded, changeMedia, boardSummary, columnOf, historyLine, STATUSES, TRANSITIONS, COLUMNS } from "../scripts/lib/card-core.mjs";
 
 const now = new Date(2026, 11, 7, 14, 3);
 
@@ -57,4 +57,18 @@ test("markUploaded rejects unknown event and empty publishAt", () => {
   const c = newCard({platforms:["tiktok"]},{id:"p1",by:"c",now});
   assert.throws(() => markUploaded(c, "meta", "x", {by:"c",now}), /unknown event meta/);
   assert.throws(() => markUploaded(c, "tiktok", "", {by:"c",now}), /publishAt needed/);
+});
+
+test("changeMedia drops tiktok so the card can still be scheduled", () => {
+  let c = newCard({platforms:["instagram","tiktok"], media:"video-member", times:{meta:"12:30", tiktok:"20:00"}}, {id:"p1",by:"claude",now});
+  c = applyStatus(c, "draft", {by:"claude",now});
+  const m = changeMedia(c, "carousel", ["instagram","facebook"], {by:"claude", now, note:"no clip"});
+  assert.equal(c.media, "video-member");
+  assert.deepEqual(m.uploaded, {meta: null}); assert.deepEqual(m.times, {meta:"12:30"});
+  assert.equal(m.history.at(-1), "2026-12-07 14:03 · claude · draft → draft · media: video-member → carousel; platforms: instagram,facebook · no clip");
+  const a = applyStatus(m, "approved", {by:"x",now});
+  assert.equal(markUploaded(a, "meta", "2026-12-10T12:30", {by:"x",now}).status, "scheduled");
+  assert.throws(() => changeMedia(a, "carousel", ["instagram"], {by:"x",now}), /media change needs idea, draft or waiting/);
+  assert.throws(() => changeMedia(m, "carousel", ["instagram","tiktok"], {by:"x",now}), /cannot add event tiktok/);
+  assert.throws(() => changeMedia(m, "reel", ["instagram"], {by:"x",now}), /unknown media reel/);
 });

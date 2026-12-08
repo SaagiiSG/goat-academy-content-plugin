@@ -62,3 +62,15 @@ test("corrupt state.json throws and is not overwritten", async () => {
     assert.equal(readFileSync(join(tmp, "state.json"), "utf8"), "{oops");
   } finally { rmSync(tmp, {recursive:true, force:true}); }
 });
+
+test("media command changes media and platforms, refuses adding an event", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "goat-"));
+  try {
+    run(tmp, ["new", "-"], JSON.stringify({platforms:["instagram","tiktok"], media:"video-ai", times:{meta:"12:30", tiktok:"20:00"}}));
+    assert.equal(run(tmp, ["media", "p0001", "carousel", "--platforms", "instagram", "--by", "claude", "--note", "no budget"]).status, 0);
+    const c = JSON.parse(readFileSync(join(tmp, "posts", "p0001", "card.json"), "utf8"));
+    assert.equal(c.media, "carousel"); assert.deepEqual(c.uploaded, {meta: null}); assert.deepEqual(c.times, {meta:"12:30"});
+    const bad = run(tmp, ["media", "p0001", "carousel", "--platforms", "tiktok", "--by", "claude"]);
+    assert.equal(bad.status, 1); assert.match(bad.stderr, /cannot add event tiktok/);
+  } finally { rmSync(tmp, {recursive:true, force:true}); }
+});
