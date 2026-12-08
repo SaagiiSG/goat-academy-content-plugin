@@ -50,5 +50,6 @@ export function canUpload(state, event, now = new Date()) {
 }
 export function logUpload(state, {card, event, publish_at}, now = new Date()) {
   const day = localToday(now);
+  if ((state.upload_log?.[day] ?? []).some(x => x.card === card && x.event === event)) return state; // a repeat after a refused card write
   return {...state, upload_log: {...state.upload_log, [day]: [...(state.upload_log?.[day] ?? []), {card, event, publish_at}]}};
 }

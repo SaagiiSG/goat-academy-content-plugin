@@ -86,19 +86,19 @@ Who moves a card, and where:
 |---|---|
 | goat-make | `idea` → `draft` or `waiting` |
 | member / app (installed and updated by `/goat-studio`) | `draft` → `approved`, `idea` or `skipped`; `waiting` → `idea`; `failed` → `approved`; `skipped` → `idea` |
-| goat-schedule (through `cards.mjs uploaded`) | `approved` → `scheduled` |
-| goat-review | `scheduled` → `posted` |
+| goat-schedule (through `cards.mjs uploaded` or `drop-event`) | `approved` → `scheduled` |
+| goat-review | `scheduled` → `posted`, or `scheduled` → `failed` with `--clear-uploads` when nothing went live |
 
 Other moves the engine allows: `idea` → `skipped`; `waiting` → `draft` or `skipped`; `draft` → `waiting`;
 `approved` → `idea`, `failed` or `skipped`; `scheduled` → `failed`; `failed` → `approved` or `skipped`;
 `skipped` → `idea`. `posted` is final.
 
-**Every status change goes through the CLI, never a hand edit.** A write goes to a unique `.tmp` file
-and is then renamed; a change that races another writer fails with `stale: ...`.
+**Every status change goes through the CLI, never a hand edit.** A write goes to a unique `.tmp` file,
+the card is re-read, and only then is the file renamed; a change that races another writer fails with `stale: ...`.
 
 ```
 node "<plugin root>/scripts/cards.mjs" new <file.json|->
-node "<plugin root>/scripts/cards.mjs" set <id> <status> --by <who> [--note t] [--waiting-on t] [--expect s]
+node "<plugin root>/scripts/cards.mjs" set <id> <status> --by <who> [--note t] [--waiting-on t] [--expect s] [--clear-uploads]
 node "<plugin root>/scripts/cards.mjs" media <id> <media> --platforms a,b --by <who> [--note t]
 node "<plugin root>/scripts/cards.mjs" list [--status a,b] [--plan id] [--due-days n] [--json]
 node "<plugin root>/scripts/cards.mjs" board
@@ -107,11 +107,29 @@ node "<plugin root>/scripts/cards.mjs" plan-slots --start D [--weeks 4] --per-we
 node "<plugin root>/scripts/cards.mjs" check-pace
 node "<plugin root>/scripts/cards.mjs" can-upload <event>
 node "<plugin root>/scripts/cards.mjs" uploaded <id> <event> <publish_at> --by <who>
+node "<plugin root>/scripts/cards.mjs" drop-event <id> <event> --by <who> [--note t]
+node "<plugin root>/scripts/cards.mjs" step <business|logins|tools|app|finder|plan|week1|autopilot> [--skipped]
 ```
 
-`set ... waiting` needs `--waiting-on`. `media` changes `media` and `platforms` of an `idea`, `draft` or `waiting` card; it can only drop events, never add one. `move` changes a card's date (keeps its clock times) only while nothing is uploaded and the pace rules still hold on the new day; otherwise it exits 1 and writes nothing. `--expect <status>` refuses the change if the card is no longer
-in that status. `uploaded` records the event on the card and in `state.json`; when every event of an
-`approved` card is uploaded, the card becomes `scheduled`.
+`set ... waiting` needs `--waiting-on`. `set <id> failed --clear-uploads` works only on a `scheduled` card: it
+sets every `uploaded` value back to `null` and notes it in `history`, so the member's Retry (`failed` →
+`approved`) uploads everything again. Platforms are only `instagram`, `facebook` and `tiktok`; `new` and
+`media` trim them and refuse an empty list (`needs at least one platform`), and `new` keeps `times` only for
+the card's events. `media` changes `media` and `platforms` of an `idea`, `draft` or `waiting` card; it can
+only drop events, never add one. `move` changes a card's date (keeps its clock times) only to a real date
+after today, only while nothing is uploaded, and only when the pace rules still hold on the new day;
+otherwise it exits 1 and writes nothing. `--expect <status>` refuses the change if the card is no longer
+in that status.
+
+`uploaded` needs an `approved` card and an event the card has. It writes the `upload_log` entry first
+(once per card and event per day, so a repeat never double-counts), then the card; when every event of
+the card is uploaded, the card becomes `scheduled`. If the card write fails after the log was written it
+exits 1 with `logged; card not updated: <reason>. Run uploaded again; do not upload again.`
+
+`drop-event` removes one event that is still `null` in `uploaded` from an `approved` card (`meta` removes
+both `instagram` and `facebook`), when at least one other event remains. If every remaining event is
+already uploaded, the card becomes `scheduled` in the same write. `step` records a setup step in
+`state.json` `setup_steps` (today's date, or `"skipped"`).
 
 ### `plan/<start>.json`
 

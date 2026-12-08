@@ -46,6 +46,12 @@ test("logUpload uses the local date and does not mutate", () => {
   assert.equal(st.upload_log, undefined);
   assert.deepEqual(out.upload_log["2026-12-07"][0], {card: "p0001", event: "meta", publish_at: "2026-12-10T12:30"});
 });
+test("logUpload does not log the same card and event twice in a day", () => {
+  const at = new Date(2026, 11, 7, 10);
+  const once = logUpload({}, {card: "p0001", event: "meta", publish_at: "x"}, at);
+  assert.equal(logUpload(once, {card: "p0001", event: "meta", publish_at: "x"}, at).upload_log["2026-12-07"].length, 1);
+  assert.equal(logUpload(once, {card: "p0001", event: "tiktok", publish_at: "y"}, at).upload_log["2026-12-07"].length, 2);
+});
 
 const run = (tmp, args) => spawnSync(process.execPath, ["scripts/cards.mjs", ...args], {env:{...process.env, GOAT_HOME:tmp}, encoding:"utf8"});
 test("CLI: uploaded flow, can-upload, check-pace, plan-slots", () => {

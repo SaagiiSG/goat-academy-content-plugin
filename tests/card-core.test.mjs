@@ -72,3 +72,63 @@ test("changeMedia drops tiktok so the card can still be scheduled", () => {
   assert.throws(() => changeMedia(m, "carousel", ["instagram","tiktok"], {by:"x",now}), /cannot add event tiktok/);
   assert.throws(() => changeMedia(m, "reel", ["instagram"], {by:"x",now}), /unknown media reel/);
 });
+
+import { dropEvent, clearUploads, moveCard } from "../scripts/lib/card-core.mjs";
+const approved = (o = {}) => applyStatus(applyStatus(newCard({platforms:["instagram","facebook","tiktok"], times:{meta:"12:30", tiktok:"20:00"}, ...o}, {id:"p1",by:"c",now}), "draft", {by:"c",now}), "approved", {by:"c",now});
+
+test("markUploaded refuses a card that is not approved", () => {
+  const c = newCard({platforms:["tiktok"]},{id:"p1",by:"c",now});
+  assert.throws(() => markUploaded(c, "tiktok", "2026-12-10T20:00", {by:"c",now}), /uploaded needs an approved card/);
+});
+
+test("newCard trims and checks platforms, keeps times only for its events", () => {
+  const c = newCard({platforms:[" instagram", "facebook "], times:{meta:"12:30", tiktok:"20:00"}}, {id:"p1",by:"c",now});
+  assert.deepEqual(c.platforms, ["instagram","facebook"]);
+  assert.deepEqual(c.times, {meta:"12:30"}); assert.deepEqual(c.uploaded, {meta:null});
+  assert.throws(() => newCard({platforms:["youtube"]}, {id:"p1",by:"c",now}), /unknown platform youtube/);
+  for (const platforms of [[], [" ", ""], undefined]) assert.throws(() => newCard({platforms}, {id:"p1",by:"c",now}), /needs at least one platform/);
+});
+
+test("changeMedia trims and checks platforms", () => {
+  const c = newCard({platforms:["instagram","tiktok"], times:{meta:"12:30", tiktok:"20:00"}}, {id:"p1",by:"c",now});
+  assert.deepEqual(changeMedia(c, "carousel", ["instagram ", " "], {by:"c",now}).platforms, ["instagram"]);
+  assert.throws(() => changeMedia(c, "carousel", [" "], {by:"c",now}), /needs at least one platform/);
+  assert.throws(() => changeMedia(c, "carousel", ["insta"], {by:"c",now}), /unknown platform insta/);
+});
+
+test("dropEvent removes a not-uploaded event and schedules when the rest is up", () => {
+  const up = markUploaded(approved(), "tiktok", "2026-12-10T20:00", {by:"c",now});
+  const d = dropEvent(up, "meta", {by:"claude", now, note:"цаг өнгөрсөн"});
+  assert.deepEqual(d.platforms, ["tiktok"]); assert.deepEqual(d.times, {tiktok:"20:00"});
+  assert.deepEqual(d.uploaded, {tiktok:"2026-12-10T20:00"});
+  assert.equal(d.status, "scheduled");
+  assert.match(d.history.at(-2), /dropped meta · цаг өнгөрсөн$/);
+  const t = dropEvent(markUploaded(approved(), "meta", "2026-12-10T12:30", {by:"c",now}), "tiktok", {by:"c",now});
+  assert.deepEqual(t.platforms, ["instagram","facebook"]); assert.equal(t.status, "scheduled");
+  const open = dropEvent(approved(), "tiktok", {by:"c",now});
+  assert.equal(open.status, "approved"); assert.deepEqual(open.uploaded, {meta:null});
+});
+
+test("dropEvent refusals", () => {
+  assert.throws(() => dropEvent(dropEvent(approved(), "meta", {by:"c",now}), "tiktok", {by:"c",now}), /another event/);
+  assert.throws(() => dropEvent(markUploaded(approved(), "meta", "x", {by:"c",now}), "meta", {by:"c",now}), /meta is already uploaded/);
+  assert.throws(() => dropEvent(newCard({platforms:["instagram","tiktok"]},{id:"p1",by:"c",now}), "meta", {by:"c",now}), /drop-event needs an approved card/);
+  assert.throws(() => dropEvent(approved(), "youtube", {by:"c",now}), /unknown event youtube/);
+});
+
+test("clearUploads fails a scheduled card and nulls every upload", () => {
+  let s = markUploaded(markUploaded(approved(), "meta", "a", {by:"c",now}), "tiktok", "b", {by:"c",now});
+  assert.equal(s.status, "scheduled");
+  const f = clearUploads(s, {by:"claude", now, note:"дээр нийтлэгдээгүй"});
+  assert.equal(f.status, "failed"); assert.deepEqual(f.uploaded, {meta:null, tiktok:null});
+  assert.match(f.history.at(-1), /scheduled → failed · дээр нийтлэгдээгүй · uploads cleared$/);
+  assert.equal(markUploaded(applyStatus(f, "approved", {by:"app",now}), "meta", "c", {by:"c",now}).status, "approved");
+  assert.throws(() => clearUploads(approved(), {by:"c",now}), /--clear-uploads needs a scheduled card/);
+});
+
+test("moveCard refuses a past or impossible date", () => {
+  const c = newCard({platforms:["tiktok"], date:"2026-12-20"},{id:"p1",by:"c",now});
+  assert.equal(moveCard(c, "2026-12-08", {by:"c",now}).date, "2026-12-08");
+  for (const d of ["2026-12-07", "2026-12-01"]) assert.throws(() => moveCard(c, d, {by:"c",now}), /move needs a future date/);
+  for (const d of ["2027-02-31", "2027-13-01", "13/12"]) assert.throws(() => moveCard(c, d, {by:"c",now}), /bad date/);
+});
