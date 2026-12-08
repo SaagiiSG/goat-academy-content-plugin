@@ -16,7 +16,7 @@ const ART = [
   ".......Pg.......",
   "........P.......",
 ]
-const COLORS: Record<string, string> = { X: "#D8431E", E: "#1D1F27", P: "#F3F1EC", g: "#6B6860" }
+const COLORS: Record<string, string> = { X: "#D97757", E: "#1D1F27", P: "#F3F1EC", g: "#6B6860" }
 
 export function drawIcon(): string {
   const c = document.createElement("canvas")
