@@ -53,7 +53,7 @@ export async function decide(home, now) {
     // A saved paste in sources/ means step 1 was started: a resume, not a new guided session.
     // An empty folder or a lone setup_steps key (e.g. app skipped from /goat-studio) is not.
     let saved = [];
-    try { saved = await readdir(join(home, "sources")); } catch { /* no sources folder */ }
+    try { saved = (await readdir(join(home, "sources"))).filter(n => !n.startsWith(".") && n !== "Thumbs.db"); } catch { /* no sources folder */ }
     if (saved.length)
       return 'The first sitting stopped inside "business" (no profile.md yet). Offer in one Mongolian line to continue /goat-setup; it resumes there and re-asks nothing already saved. If the member declines, don\'t push.';
     return firstSession(home, state);
@@ -86,7 +86,7 @@ export async function decide(home, now) {
         ? "The content plan is due (none, or it ends within 7 days) and the member granted autonomous mode. Unless they asked for something else, tell them in one Mongolian line, then run goat-plan."
         : "The content plan is due (none, or it ends within 7 days). Offer in one Mongolian line to plan the next 4 weeks now (/goat-plan).");
     const soon = addDays(today, 10);
-    const toUpload = cards.filter(c => c.status === "approved" && c.date >= today && c.date <= soon &&
+    const toUpload = cards.filter(c => c.status === "approved" && c.date <= soon &&
       Object.entries(c.uploaded ?? {}).some(([e, v]) => v === null && canUpload(state, e, now).ok));
     if (toUpload.length)
       notes.push(`${toUpload.length} approved post${toUpload.length > 1 ? "s wait" : " waits"} for upload: offer /goat-schedule in one Mongolian line.`);

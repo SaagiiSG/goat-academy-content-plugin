@@ -85,7 +85,7 @@ test("a stop inside step 1 resumes and does not use up a guided session", async 
 test("an empty sources folder or a lone setup_steps.app is not a resume: rule 1, counted", async () => {
   for (const [state, mk] of [[undefined, true], [{setup_steps: {app: "skipped"}}, false]]) {
     const h = await home(state, {profile: false});
-    if (mk) await mkdir(join(h, "sources"));
+    if (mk) { await mkdir(join(h, "sources")); await writeFile(join(h, "sources", ".DS_Store"), "x"); await writeFile(join(h, "sources", "Thumbs.db"), "x"); }
     assert.match(await decide(h, now), /FIRST/);
     assert.equal(JSON.parse(await readFile(join(h, "state.json"), "utf8")).guided_sessions, 1);
   }
@@ -95,6 +95,7 @@ test("the upload nudge needs an event that can upload now", async () => {
   const near = (d, extra = {}) => ({...f, ...cardFiles([["p0001", {status: "approved", date: d, uploaded: {meta: null}}]])});
   assert.match(await decide(await home(done, {files: near("2026-12-17")}), now), /\/goat-schedule/); // today + 10, inclusive
   assert.doesNotMatch(await decide(await home(done, {files: near("2026-12-27")}) , now) ?? "", /goat-schedule/);
+  assert.match(await decide(await home(done, {files: near("2026-12-06")}), now), /\/goat-schedule/); // overdue: goat-schedule moves it
   const log = {"2026-12-07": [{card: "x", event: "tiktok"}, {card: "y", event: "meta"}]};
   assert.doesNotMatch(await decide(await home({...done, upload_log: log}, {files: near("2026-12-08")}), now) ?? "", /goat-schedule/);
 });
