@@ -1,0 +1,26 @@
+{
+  "name": "goat-studio-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "node scripts/check-size.mjs"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.9.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "~18.3.0",
+    "@types/react-dom": "~18.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.89.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5",
+    "terser": "^5.51.0",
+    "typescript": "^5",
+    "vite": "7.3.8",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}
