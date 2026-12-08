@@ -11,7 +11,7 @@ description: >
 
 # GOAT студи апп: суулгах, нээх, шинэчлэх
 
-Read `WORKSPACE.md` (plugin root) first: `state.json` keys, `requests/`, modes. Everything said to
+Read `${CLAUDE_PLUGIN_ROOT}/WORKSPACE.md` first: `state.json` keys, `requests/`, modes. Everything said to
 the member is in Mongolian, in plain spoken words; marketing words (hook, avatar, angle, CTA)
 stay in English. The app costs nothing extra: it uses the member's Claude plan only.
 
@@ -29,6 +29,8 @@ from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (`version`).
 
 - The message comes from the GOAT студи app: go to "Message from the app".
 - No `app_url`: **Install**.
+- `app_url` set and `setup_steps.app` unset (`null`): an install was interrupted. Resume the
+  walkthrough at Install step 5. Do not re-publish.
 - `app_url` set and `app_version` differs from the plugin version, or the member asks to update:
   **Update**.
 - `app_url` set and versions match: **Open**.
@@ -51,7 +53,8 @@ Tell the member in Mongolian that the studio works fully in chat: say "самб�
    - `capabilities: {desktop: {}}` (add `room: {}` here once the room spike says yes; not yet)
    - `icon: "layout"`
    - `description`: «GOAT контент студийн самбар»
-4. Save `app_url` (the URL the result gives) in `state.json`.
+4. Save `app_url` (the URL the result gives) and `app_version` (the plugin version, accurate
+   because the file just published is the current one) in `state.json`, in the same edit.
 5. Walk the member through the install in Mongolian, **one step at a time**, waiting for them
    to say "болсон" before the next. Installing only works in the **Claude desktop app**, not in a
    web browser (a browser says install is unavailable). So:
@@ -67,9 +70,8 @@ Tell the member in Mongolian that the studio works fully in chat: say "самб�
 6. Ask them to say what the board shows. With full access they see the board with their cards. A
    "Зөвхөн харах горим" banner means access is not on yet: repeat step 5. «Студи хараахан
    тохируулаагүй байна» means `/goat-setup` has not run: do that next.
-7. When the board shows, write to `state.json`: `app_url`, `app_version` = the plugin version,
-   and `setup_steps.app` = today's local date (`YYYY-MM-DD`). If they stop halfway, keep
-   `app_url` and leave `setup_steps.app` as it is, so the next run can pick up at step 5.
+7. When the board shows, set `setup_steps.app` to today's local date (`YYYY-MM-DD`). If they
+   stop halfway, leave `setup_steps.app` unset: the next run resumes at step 5.
 
 ## Open
 
