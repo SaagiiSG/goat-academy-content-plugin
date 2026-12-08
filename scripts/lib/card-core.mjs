@@ -1,0 +1,63 @@
+export const STATUSES = ["idea","draft","waiting","approved","scheduled","posted","skipped","failed"];
+export const TRANSITIONS = {
+  idea: ["draft","waiting","skipped"],
+  waiting: ["idea","draft","skipped"],
+  draft: ["approved","idea","waiting","skipped"],
+  approved: ["scheduled","idea","failed","skipped"],
+  scheduled: ["posted","failed"],
+  failed: ["approved","skipped"],
+  posted: [],
+  skipped: ["idea"],
+};
+export const COLUMNS = [
+  {key:"idea", label:"Санаа", statuses:["idea"]},
+  {key:"draft", label:"Ноорог", statuses:["draft"]},
+  {key:"waiting", label:"Таныг хүлээж", statuses:["waiting","failed"]},
+  {key:"approved", label:"Батлагдсан", statuses:["approved"]},
+  {key:"scheduled", label:"Товлосон", statuses:["scheduled"]},
+  {key:"posted", label:"Нийтлэгдсэн", statuses:["posted"]},
+];
+
+export function eventsFor(platforms) {
+  const out = [];
+  if (platforms.some(p => p === "instagram" || p === "facebook")) out.push("meta");
+  if (platforms.includes("tiktok")) out.push("tiktok");
+  return out;
+}
+
+const p2 = n => String(n).padStart(2, "0");
+export function historyLine(now, by, from, to, note) {
+  const t = `${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
+  return `${t} · ${by} · ${from} → ${to}` + (note ? ` · ${note}` : "");
+}
+
+export function newCard(fields, {id, by, now}) {
+  const uploaded = Object.fromEntries(eventsFor(fields.platforms ?? []).map(e => [e, null]));
+  return {...fields, id, status: "idea", waiting_on: null, uploaded, history: [historyLine(now, by, "new", "idea")]};
+}
+
+export function applyStatus(card, to, {by, now, note, waitingOn, expectedFrom}) {
+  if (expectedFrom && card.status !== expectedFrom) throw new Error(`stale: card is ${card.status}, expected ${expectedFrom}`);
+  if (!(TRANSITIONS[card.status] ?? []).includes(to)) throw new Error(`bad transition ${card.status}→${to}`);
+  if (to === "waiting" && !waitingOn) throw new Error("waiting needs waitingOn");
+  return {
+    ...card, status: to, waiting_on: to === "waiting" ? waitingOn : null,
+    history: [...card.history, historyLine(now, by, card.status, to, note)],
+  };
+}
+
+export function markUploaded(card, event, publishAt, {by, now}) {
+  const c = {...card, uploaded: {...card.uploaded, [event]: publishAt}, history: [...card.history, historyLine(now, by, card.status, card.status, `uploaded ${event} ${publishAt}`)]};
+  return card.status === "approved" && Object.values(c.uploaded).every(Boolean)
+    ? applyStatus(c, "scheduled", {by, now}) : c;
+}
+
+export function columnOf(card) {
+  return COLUMNS.find(c => c.statuses.includes(card.status))?.key ?? null;
+}
+
+export function boardSummary(cards) {
+  const counts = COLUMNS.map(col => `${col.label} ${cards.filter(c => columnOf(c) === col.key).length}`).join(" · ");
+  const waiting = cards.filter(c => c.status === "waiting").map(c => `${c.id} · ${c.date ?? "-"} · ${c.waiting_on}`);
+  return [counts, ...waiting].join("\n");
+}
