@@ -2,7 +2,8 @@ import { readFile, writeFile, rename, mkdir, readdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { newCard, applyStatus, changeMedia, boardSummary, markUploaded, moveCard } from "./lib/card-core.mjs";
 import { planSlots, checkPace, canUpload, logUpload } from "./lib/pace.mjs";
 
@@ -136,6 +137,7 @@ async function main(argv) {
   } else throw new Error("usage: cards.mjs new|set|media|list|board|move|plan-slots|check-pace|can-upload|uploaded");
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
+if (isMain()) {
   main(process.argv.slice(2)).catch(e => { console.error(e.message); process.exit(1); });
 }

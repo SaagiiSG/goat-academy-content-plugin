@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
+import { readFileSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { decide, SETUP_STEPS } from "../hooks/session_start.mjs";
 
 const now = new Date(2026, 11, 7, 9);
@@ -78,4 +80,11 @@ test("bad state never throws", async () => {
     await decide(h, now);
     assert.equal(await readFile(join(h, "state.json"), "utf8"), "{");
   }
+});
+test("runs through a symlinked hooks dir", async t => {
+  const tmp = await mkdtemp(join(tmpdir(), "goat-link-"));
+  try { symlinkSync(fileURLToPath(new URL("../hooks", import.meta.url)), join(tmp, "hooks")); }
+  catch { return t.skip("cannot symlink"); }
+  const r = spawnSync(process.execPath, [join(tmp, "hooks", "session_start.mjs")], {env: {...process.env, GOAT_HOME: await mkdtemp(join(tmpdir(), "goat-hook-"))}, encoding: "utf8"});
+  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.hookEventName, "SessionStart");
 });

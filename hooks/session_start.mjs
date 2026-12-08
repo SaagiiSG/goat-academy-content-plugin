@@ -2,9 +2,10 @@
 // GOAT Academy SessionStart hook. Reads the studio folder and tells Claude what is waiting.
 // Never fails a session: main() catches everything, prints JSON or nothing, exits 0.
 import { readFile, readdir, stat } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { readCards, readState, writeState } from "../scripts/cards.mjs";
 import { localToday, addDays } from "../scripts/lib/pace.mjs";
 
@@ -108,7 +109,8 @@ async function main() {
     if (msg) console.log(JSON.stringify({hookSpecificOutput: {hookEventName: "SessionStart",
       additionalContext: "[GOAT Academy plugin] Speak to the member in Mongolian. " + msg}}));
   } catch { /* never fail a session start */ }
-  process.exit(0);
+  process.exitCode = 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
+if (isMain()) main();
