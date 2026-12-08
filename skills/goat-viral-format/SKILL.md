@@ -124,8 +124,11 @@ default-оор (хоёр платформ, дагагч нэмэх, долоо �
 
 ```bash
 uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" scan tiktok acc1 acc2 acc3 --limit 30 --max-accounts 25 --max-followers 100000 --out ~/.goat-academy/raw-tiktok.json
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" scan instagram acc1 acc2 acc3 --limit 30 --max-accounts 25 --max-followers 100000 --out ~/.goat-academy/raw-instagram.json
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" scan instagram acc1 acc2 acc3 --limit 30 --max-accounts 17 --max-followers 100000 --out ~/.goat-academy/raw-instagram.json
 ```
+
+Instagram дээр `--max-accounts 17`: 2026-12-08-ны туршилтад Instagram 17 аккаунт уншаад 18 дахь дээр блоклосон
+(`docs/research/2026-12-finder-check.md`). Instagram-ын 17-г нэг ажиллуулалтын нийт (дэлхий + Монгол хамт) хязгаар гэж үз.
 
 Дараа нь платформ бүрийн raw файлыг оноол:
 
