@@ -13,13 +13,13 @@ next to the `skills/` folder).
 | `sources/` | goat-setup | Raw pastes, kept so nothing is re-asked: `chat-memory.md`, `grok-avatar.md` |
 | `formats.md` / `formats.json` | goat-viral-format | Latest finder report (dated). `.md` is for reading, `.json` is for the app |
 | `idea-bank.md` | goat-ideas | Ideas with status `new`, `used`, `rejected` |
-| `plan/<start YYYY-MM-DD>.json` | plan step | One 4-week plan, named by its start date |
-| `posts/<id>/` | make step, app | One folder per post: `card.json`, `script.md`, `caption.md`, `slides/`, `raw/`, the finished media, `proof-<event>.png` |
+| `plan/<start YYYY-MM-DD>.json` | goat-plan | One 4-week plan, named by its start date |
+| `posts/<id>/` | goat-make, app | One folder per post: `card.json`, `script.md`, `caption.md`, `slides/`, `raw/`, the finished media, `proof-<event>.png` |
 | `raw/` | member | Clips the member filmed themselves. Used clips move to `raw/used/` |
-| `requests/` | app | Jobs the app asks Claude to do. Handled ones move to `requests/done/` |
-| `taste.md` | make step, goat-review | What the member likes and rejects, learned from feedback. Read before creating anything |
+| `requests/` | app (writes), goat-make (handles) | Jobs the app asks Claude to do. Handled ones move to `requests/done/` |
+| `taste.md` | goat-make, goat-review | What the member likes and rejects, learned from feedback. Read before creating anything |
 | `results.md` | goat-review | One row per posted item: date, platform, format, idea, hook, views at 48h / 7d, notes |
-| `spend.md` | make step | kie.ai credits spent per post, to stay inside the monthly budget in `profile.md` |
+| `spend.md` | goat-make | kie.ai credits spent per post, to stay inside the monthly budget in `profile.md` |
 | `audit/<handle>/` | goat-audit | `data.json` (scores + weekly history) and `audit.html` (the audit page) |
 | `autopilot/` | goat-autopilot | `run.sh`/`run.cmd`, `autopilot.log`, `last-run.md` (latest unattended run report) |
 | `avatar/` | goat-setup | The member's cartoon avatar set (make-avatar), used as the character in animations |
@@ -84,10 +84,10 @@ Who moves a card, and where:
 
 | Who | Moves |
 |---|---|
-| claude | `idea` → `draft` or `waiting` |
-| member / app | `draft` → `approved`, `idea` or `skipped`; `waiting` → `idea` |
-| schedule step | `approved` → `scheduled` |
-| review step (goat-review) | `scheduled` → `posted` |
+| goat-make | `idea` → `draft` or `waiting` |
+| member / app (installed and updated by `/goat-studio`) | `draft` → `approved`, `idea` or `skipped`; `waiting` → `idea`; `failed` → `approved`; `skipped` → `idea` |
+| goat-schedule (through `cards.mjs uploaded`) | `approved` → `scheduled` |
+| goat-review | `scheduled` → `posted` |
 
 Other moves the engine allows: `idea` → `skipped`; `waiting` → `draft` or `skipped`; `draft` → `waiting`;
 `approved` → `idea`, `failed` or `skipped`; `scheduled` → `failed`; `failed` → `approved` or `skipped`;
@@ -121,13 +121,15 @@ a part-month plan for any member who starts mid-month.
   "id": "2026-12-08", "start": "2026-12-08", "end": "2027-01-04",
   "posts_per_week": 4, "goal": "...", "avatar": "...",
   "angles": ["...", "...", "..."],
-  "mix": {"attract": 3, "nurture": 1, "position": 2, "convert": 1}
+  "mix": {"attract": 7, "nurture": 2, "position": 5, "convert": 2}
 }
 ```
 
 `id` equals `start`, and `end` is `start` + 27 days. Defaults: 4 posts a week (16 per plan); media 2
 video + 2 carousel a week; mission mix 3-1-2-1 (attract, nurture, position, convert) with
-at most 1 `convert` a week. `mix` holds the plan's post counts per mission.
+at most 1 `convert` a week. `mix` is the plan's actual count of posts per mission; the four numbers sum to the plan's post count
+(`posts_per_week` × 4). goat-plan picks the counts by following the 3-1-2-1 ratio, with at most 1 convert
+a week. Example for 16 posts: `{attract: 7, nurture: 2, position: 5, convert: 2}`.
 
 ### `formats.json`
 
