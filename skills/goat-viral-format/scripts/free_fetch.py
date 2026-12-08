@@ -7,7 +7,7 @@
 The free stack (nothing here costs money or needs a login):
     TikTok    -> yt-dlp (open source), logged out.
     Instagram -> ig_reels.py in this folder: the logged-out Reels page, read with curl_cffi.
-No Apify, no Instaloader, no cookies or sessions from any browser.
+No paid scrapers, no cookies or sessions from any browser.
 At most 25 accounts per platform per run, 4-8 seconds apart. The run stops at the FIRST
 block (429, captcha, login wall) and keeps everything it already read.
 A missing number is null, never a guess. score.js is the only scorer:
