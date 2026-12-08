@@ -117,7 +117,7 @@ export function App() {
     }
   }
 
-  // Hands a queued request to Claude. Task 16 spike: if room.sendToClaudeSession works from the installed window, call it here.
+  // Hands a queued request to Claude. 8 Dec spike: room.sendToClaudeSession has no session from the installed window, so the hook picks requests up.
   const handOff = async (_file: string) => {}
 
   // Request first, status second. A failed queue write changes nothing, so the typed text stays in the box.

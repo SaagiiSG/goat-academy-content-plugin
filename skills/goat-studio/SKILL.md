@@ -52,7 +52,7 @@ skipped: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step app --skipped`. Do
 2. Read the whole copy (at most 150 KB, short lines). The tool refuses a file you have not read.
 3. Publish it with the Artifact tool:
    - `file_path`: the copy
-   - `capabilities: {desktop: {}}` (add `room: {}` here once the room spike says yes; not yet)
+   - `capabilities: {desktop: {}}` (no `room`: the 8 Dec spike showed `sendToClaudeSession` has no session from the installed window; see docs/research/2026-12-app-spike.md)
    - `icon: "layout"`
    - `description`: «GOAT контент студийн самбар»
 4. Save `app_url` (the URL the result gives) and `app_version` (the plugin version, accurate
