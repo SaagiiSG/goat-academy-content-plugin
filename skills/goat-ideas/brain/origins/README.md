@@ -1,6 +1,6 @@
 # Origins: the idea brain
 
-Origins is a marketing method: Product -> Desire -> Sophistication -> Avatar -> Angle. These files come from GOAT Academy's ad course and are used here for organic posts. Links inside the files point to other files in this folder.
+Origins is a marketing method: Product -> Desire -> Sophistication -> Avatar -> Angle. These files come from GOAT Academy's ad course and are used here for organic posts. Links inside the files point to other files in this folder. In `pro-avatars-angles.md`, a link `references/<name>.md` means `pro-avatars-angles/<name>.md`.
 
 ## Files
 
