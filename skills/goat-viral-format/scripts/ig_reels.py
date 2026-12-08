@@ -20,7 +20,7 @@ class NotFound(Exception):
 def date_from_pk(pk):
     # Instagram ids carry their creation time (ms since an epoch offset) in the top bits.
     ms = (int(pk) >> 23) + 1314220021721
-    return datetime.datetime.fromtimestamp(ms / 1000, datetime.UTC).strftime("%Y-%m-%d")
+    return datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
 def reel_from_node(node):
@@ -93,13 +93,17 @@ def check_page(status, final_url, html):
 def fetch_reels(username, limit=30, session=None, pause=(3, 5)):
     """Return (followers, reels) for one public account. Raises Blocked/NotFound."""
     import random
-    from curl_cffi import requests  # only here, so the parse tests need no dependencies
-    s = session or requests.Session(impersonate="chrome")
+    if session is None:
+        from curl_cffi import requests  # only here, so the parse tests need no dependencies
+        session = requests.Session(impersonate="chrome")
+    s = session
     base = f"https://www.instagram.com/{username}/reels/"
     r = s.get(base, timeout=30)
     check_page(r.status_code, str(r.url), r.text)
     p = parse_profile_page(r.text, username)
     reels, cursor = p["reels"], p["cursor"]
+    if cursor and len(reels) < limit and not (p["lsd"] and p["doc_id"]):
+        raise Blocked("instagram layout changed: no lsd/doc_id")
     while cursor and len(reels) < limit and p["lsd"] and p["doc_id"]:
         time.sleep(random.uniform(*pause))
         r = s.post("https://www.instagram.com/api/graphql", timeout=30, data={

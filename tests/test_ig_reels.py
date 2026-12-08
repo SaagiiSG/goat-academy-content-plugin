@@ -39,6 +39,15 @@ class IgReels(unittest.TestCase):
         with self.assertRaises(NotFound):
             check_page(404, "https://www.instagram.com/x/reels/", "")
 
+    def test_cursor_without_lsd_is_blocked(self):
+        from ig_reels import fetch_reels
+        html = FIX1.replace("\"LSD\"", "\"XSD\"")
+        class R: status_code, url, text = 200, "https://www.instagram.com/natgeo/reels/", html
+        class S:
+            def get(self, *a, **k): return R
+        with self.assertRaises(Blocked):
+            fetch_reels(HANDLE, limit=30, session=S())
+
 
 if __name__ == "__main__":
     unittest.main()
