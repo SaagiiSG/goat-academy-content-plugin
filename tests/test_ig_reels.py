@@ -20,6 +20,11 @@ class IgReels(unittest.TestCase):
     def test_page1_other_handle_has_no_followers(self):
         self.assertIsNone(parse_profile_page(FIX1, "someoneelse")["followers"])
 
+    def test_thumb_is_display_uri(self):
+        p = parse_profile_page(FIX1, HANDLE)
+        self.assertTrue(all("thumb" in r for r in p["reels"]))
+        self.assertTrue(any(r["thumb"] for r in p["reels"]))
+
     def test_page2(self):
         p = parse_graphql_page(FIX2)
         self.assertEqual(len(p["reels"]), 3)

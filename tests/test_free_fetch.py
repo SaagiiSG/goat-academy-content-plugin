@@ -1,7 +1,7 @@
 import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "skills", "goat-viral-format", "scripts"))
-from free_fetch import is_block_error, scan, tiktok_followers
+from free_fetch import _post, is_block_error, scan, tiktok_followers
 from ig_reels import Blocked, NotFound
 
 NOSLEEP = lambda s: None
@@ -11,6 +11,11 @@ class FreeFetch(unittest.TestCase):
     def test_tiktok_followers(self):
         self.assertEqual(tiktok_followers([{"authorStats": {"followerCount": 6953}}]), 6953)
         self.assertIsNone(tiktok_followers([]))
+
+    def test_tiktok_post_thumb_from_raw_cover(self):
+        raw = {"1": "https://x/c.jpg"}  # id -> video.cover, built in scan_tiktok
+        self.assertEqual(_post({"id": "1", "url": "u"}, raw)["thumb"], "https://x/c.jpg")
+        self.assertIsNone(_post({"id": "2", "url": "u"}, raw)["thumb"])
 
     def test_block_words(self):
         self.assertTrue(is_block_error("HTTP Error 429: Too Many Requests"))

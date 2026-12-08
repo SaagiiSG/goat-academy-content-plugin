@@ -29,18 +29,22 @@
 user ID" алдаагаар унана.
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" scan <tiktok|instagram> <acc...> [--limit 30] [--max-accounts 25] [--max-followers 100000] --out raw.json
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" scan <tiktok|instagram> <acc...> [--limit 30] --max-accounts <25 TikTok | 17 Instagram> [--max-followers 100000] --out raw.json
 ```
 
 - TikTok: yt-dlp, нэвтрэлтгүй. Instagram: `scripts/ig_reels.py` (нэвтрээгүй Reels хуудсыг
   curl_cffi-аар уншина). Ямар ч cookie, session, нууц үг хэрэггүй.
-- Аккаунт хооронд 4–8 секунд хүлээнэ. Хамгийн ихдээ 25 аккаунт (`--max-accounts`).
+- Аккаунт хооронд 4–8 секунд хүлээнэ. Хамгийн ихдээ TikTok 25, Instagram 17 аккаунт, хоёр үе шат хамт (`--max-accounts`-ийг үргэлж заа).
 - `raw.json`-д: `accounts`, `stopped`, `errors` (`[{account, error}]`), `skipped_big`,
   `not_scanned`. Байхгүй тоо `null`, таамаг биш.
 - TikTok бичлэгт pinned тэмдэг байдаггүй (`pinned: null`). yt-dlp шинэ бичлэгийг эхэнд нь
   буцаадаг.
 - Instagram reel-д caption (`""`) ба duration (`null`) байхгүй, уншилт нэвтрээгүй тул.
-- Платформ бүр тусдаа дуудлага, Bash `run_in_background`-тай ажиллуул.
+- Платформ бүрт нэг ажиллуулалтад **НЭГ** scan дуудлага, Bash `run_in_background`-тай. Дуудлагад
+  хоёр үе шатны (дэлхий, дараа нь Монгол) бүх handle байна, дэлхийнх нь эхэнд. Хязгаар хоёр
+  үе шатыг хамт хамарна: TikTok ≤ 25, Instagram ≤ 17. Хоёр дахь scan хэзээ ч бүү эхлүүл.
+- Бичлэг бүрт `thumb` (cover-ийн URL) байна: Instagram-д `display_uri`, TikTok-д raw item-ийн
+  `video.cover`. Таарах raw item байхгүй бол `null`.
 
 ## 3. Оноо
 
@@ -48,15 +52,19 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/free_fetch.py" sc
 node "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/score.js" raw.json --out scored.json
 ```
 
-Сонголтууд: `--max-followers 100000`, `--threshold 3`, `--min-posts 8`. Pin хийсэн бичлэг,
+Сонголтууд: `--max-followers 100000`, `--threshold 3`, `--min-posts 8`. Pin хийсэн бичлэг, зар
+(`#ad`, `#sponsored`, `[ad]`, paid partnership, эсвэл `ad: true`; `excluded: "ad"`),
 7 хоногоос залуу бичлэг медиан болон ялагчаас гарна. 8-аас цөөн тогтсон бичлэгтэй
 аккаунт оноологдохгүй. `stopped`, `errors` нь `scored.json`-д дамждаг.
 
 ## 4. Түгээмэл алдаа
 
-- **TikTok "Unable to extract secondary user ID":** хоёр шалтгаантай. (1) Скриптийг `uv
-  run`-аар биш өөрөөр ажиллуулсан: дахин `uv run`-аар ажиллуул. (2) Тэр handle байхгүй:
-  скан үүнийг `errors`-д бүртгээд дараагийн аккаунт руу үргэлжилнэ, тэр аккаунтыг алга.
+- **TikTok "Unable to extract secondary user ID":** (1) Скриптийг `uv run`-аар биш өөрөөр
+  ажиллуулсан бол дахин `uv run`-аар ажиллуул. (2) `uv run` дор гарвал тэр аккаунтыг нэвтрээгүй
+  уншиж чадахгүй гэсэн үг (байхгүй, хувийн, эсвэл embed хаалттай). Скан үүнийг `errors`-д
+  бүртгээд дараагийн аккаунт руу үргэлжилнэ, тэр аккаунтыг алга.
+- **8-аас цөөн бичлэгтэй аккаунт (алдаагүй):** "бичлэг хүрэлцэхгүй", `score.js` тэмдэглэнэ. Алдаа ч,
+  блок ч биш.
 - **Extractor өөрчлөгдсөн (TikTok эсвэл yt-dlp-ийн алдаа):** `uv` дараагийн `uv run` дээр
   yt-dlp-ийн хамгийн шинэ хувилбарыг өөрөө татна. Алдаа үргэлжилбэл дахин нэг ажиллуул,
   хэвээр бол 6-р хэсгийн нөөц (browser) руу шилж.
@@ -64,13 +72,14 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/goat-viral-format/scripts/score.js" raw.json 
   `errors`-д бичнэ, ажиллуулалт унахгүй. Үргэлжлэн алдаатай бол browser нөөцийг ашигла.
 - **Дагагчийн тоо `null`:** хуудас бүрэн уншигдаагүй. Тийм аккаунт "жижиг" гэж тооцогдохгүй.
   Алгас, эсвэл browser-оор шалга.
-- **`not_scanned`:** 25-ын хязгаар эсвэл блок болсон тул уншаагүй аккаунтууд. Дараагийн
+- **`not_scanned`:** хязгаар (TikTok 25, Instagram 17) эсвэл блок болсон тул уншаагүй аккаунтууд. Дараагийн
   ажиллуулалтад л.
 
 ## 5. Блок ба 48 цагийн дүрэм
 
 Скан эхний блок (429, captcha, нэвтрэх хана) дээр зогсоод `stopped: "<платформ> blocked at
-@<acc>"` гэж бичнэ, уншсан бүхнээ хадгална. **Дахин оролдохгүй.** Тэр платформд **48 цаг**
+@<acc>"` гэж бичнэ, уншсан бүхнээ хадгална. **Дахин оролдохгүй**, тэр платформ дээр хоёр дахь scan
+эхлүүлэхгүй. `stopped` харсан даруйдаа `cooldown_until`-г бич. Тэр платформд **48 цаг**
 хүлээнэ: `~/.goat-academy/state.json` → `cooldown_until.<платформ>` (`tiktok` эсвэл
 `instagram`) = одооноос +48 цагийн ISO цаг. Тэр хүртэл тэр платформыг скан ч, browser-оор ч
 бүү унш. Тайланд хаана зогссоныг ил хэл.

@@ -34,6 +34,7 @@ def reel_from_node(node):
         "date": date_from_pk(node["pk"]),
         "pinned": bool(node.get("clips_tab_pinned_user_ids")),
         "caption": (cap or "")[:300],
+        "thumb": node.get("display_uri"),
         "duration_s": node.get("video_duration"),  # not in the logged-out payload today: stays None
     }
 

@@ -40,7 +40,7 @@ def tiktok_followers(raw_items):
     return None
 
 
-def _post(e):
+def _post(e, covers=None):
     ts = e.get("timestamp")
     return {
         "url": e.get("webpage_url") or e.get("url"),
@@ -48,6 +48,7 @@ def _post(e):
         "date": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d") if ts else None,
         "pinned": None,  # yt-dlp gives no pinned flag; score.js reads None as not pinned
         "caption": (e.get("description") or e.get("title") or "")[:300],
+        "thumb": (covers or {}).get(str(e.get("id"))),  # None when no raw item matches
         "duration_s": e.get("duration"),
     }
 
@@ -72,7 +73,8 @@ def scan_tiktok(username, limit):
         raise
     finally:
         tiktok.TikTokBaseIE._parse_aweme_video_web = orig
-    posts = [_post(e) for e in (info or {}).get("entries") or [] if e][:limit]
+    covers = {str(r.get("id")): (r.get("video") or {}).get("cover") for r in raw if isinstance(r, dict)}
+    posts = [_post(e, covers) for e in (info or {}).get("entries") or [] if e][:limit]
     return tiktok_followers([r for r in raw if isinstance(r, dict)]), posts
 
 

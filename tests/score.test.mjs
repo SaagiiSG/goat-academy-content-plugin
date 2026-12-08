@@ -51,3 +51,13 @@ test("object input keeps stopped and errors", () => {
   assert.equal(r.stopped, "instagram blocked at @x");
   assert.deepEqual(r.errors, ["e"]);
 });
+
+test("ads never win and leave the median", () => {
+  const acc = { ...base, posts: [...posts(Array(8).fill(1000)), { url: "ad", views: 50000, young: false, caption: "New drop #ad" }] };
+  const r = scoreAccounts([acc]);
+  const ad = r.accounts[0].posts[8];
+  assert.equal(r.viral.length, 0); assert.equal(r.accounts[0].usual_views, 1000);
+  assert.equal(ad.excluded, "ad"); assert.equal(ad.outlier, null); assert.equal(ad.viral, false);
+  const f = scoreAccounts([{ ...base, posts: [...posts(Array(8).fill(1000)), { url: "f", views: 50000, young: false, ad: true }] }]);
+  assert.equal(f.viral.length, 0);
+});

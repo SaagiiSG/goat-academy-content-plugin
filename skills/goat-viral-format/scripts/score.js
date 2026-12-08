@@ -8,8 +8,8 @@
 // [ { "platform": "tiktok", "account": "name", "followers": "6,953" | 6953,
 //     "posts": [ { "url": "...", "views": "12.3K" | 12300, "young": false, "pinned": false } ] } ]
 //  - views/followers may be strings as shown on the page ("1.2M", "85.8K", "12,345", "1,2 млн").
-//  - posts younger than 7 days (young:true, or a "date": "YYYY-MM-DD" less than 7 days old) and pinned posts
-//    (pinned:true; null = unknown = not pinned) are left out of the median and can never win.
+//  - posts younger than 7 days (young:true, or a "date": "YYYY-MM-DD" less than 7 days old) pinned posts
+//    (pinned:true; null = unknown = not pinned) and ads (ad:true, or a caption with #ad, #sponsored, [ad]...) are left out of the median and can never win.
 //  - input may also be {accounts, stopped, errors}; stopped and errors are carried to the output.
 const fs = require("fs");
 
@@ -35,6 +35,7 @@ function median(a) {
 }
 
 const DAY = 864e5;
+const AD = /(^|\s)#(ad|ads|sponsored|partner|paidpartnership)\b|\[ad\]|paid partnership/i;
 
 function scoreAccounts(input, { maxFollowers = 100000, threshold = 3, minPosts = 8, now = new Date() } = {}) {
   const accounts = Array.isArray(input) ? input : input.accounts || [];
@@ -47,6 +48,7 @@ function scoreAccounts(input, { maxFollowers = 100000, threshold = 3, minPosts =
       // date is YYYY-MM-DD, parsed as UTC midnight
       if (p.young === undefined && p.date) p.young = now - new Date(p.date) < 7 * DAY;
       if (p.pinned === true) p.excluded = "pinned";
+      else if (p.ad === true || AD.test(p.caption || "")) p.excluded = "ad";
     }
     const settled = (a.posts || []).filter(p => p.views && !p.young && !p.excluded);
     a.usual_views = median(settled.map(p => p.views));
