@@ -53,24 +53,45 @@ TikTok Studio schedules up to ~10 days ahead; Meta Business Suite schedules Inst
 Facebook posts well ahead. Once scheduled, posts go out on time even when Claude and the
 computer are off.
 
-## Browser
+## Which browser
 
-Claude's built-in browser, on the member's own logged-in session. If it shows a login page,
-ask the member to log in, then continue. Always look at what will be posted (snapshot) before
+Read `upload_browser` in `state.json` (WORKSPACE.md → The browsers):
+- `"builtin"`: do everything in Claude's built-in browser, on the member's own logged-in session.
+- `"helper"` or missing: open the upload pages in the helper browser (`goat-browser`, Playwright),
+  which keeps its own logged-in profile and can attach local files by absolute path
+  (`browser_file_upload`). The member logged in there during setup.
+- An unattended run (OS job, terminal autopilot) always uses the helper browser.
+
+If the chosen browser shows a login page, ask the member to log in, then continue. **When
+running unattended (autopilot) never ask:** skip that platform for today and put it in the
+report (`autopilot/last-run.md`) instead. Always look at what will be posted (snapshot) before
 pressing the final Schedule button.
+
+## Time check first
+
+For each card, **before attaching anything and before `can-upload`**, compare its publish
+times (`<date>T<times[event]>`) with now:
+- Nothing uploaded yet and an event time has passed: try
+  `cards move <id> <date> --by claude` with tomorrow, then each following day, up to 14
+  tries, until one succeeds (it refuses a day that would break the pace rules). Then schedule
+  it normally under today's quota. Tell the member in Mongolian which date it moved to.
+- Partly uploaded (e.g. `meta` done) and the remaining event's time has passed: run
+  `cards set <id> failed --by claude --note "цаг өнгөрсөн: <event>"` and report it.
+- TikTok time more than 10 days out: leave that event for a later run.
 
 ## General method (both events)
 
 The upload pages change their layout often. Don't rely on remembered button positions:
 1. Navigate, then snapshot the page.
-2. Find the file input / upload area and attach the file(s) by absolute path. For carousels,
-   attach all slide PNGs in order.
+2. Find the file input / upload area and attach the file(s) by absolute path (helper browser:
+   `browser_file_upload`; built-in browser: its file-attach action). For carousels, attach all
+   slide PNGs in order.
 3. Wait for processing to finish (snapshot until the progress indicator is gone).
 4. Paste the caption from `caption.md` into the caption field.
 5. Switch on "Schedule" and set the date and time (check the time zone the page shows).
    The **publish time** is `<card.date>T<card.times[event]>` in the member's local time,
-   e.g. `2026-12-12T12:30`. If it is already past, or (TikTok) more than 10 days out, skip
-   this event today; do not change the time.
+   e.g. `2026-12-12T12:30`. Past or too-far times are handled in "Time check first"; never
+   edit a time to make it fit.
 6. Before the final click, snapshot and verify: right account, right file, caption, date,
    time. Then click Schedule.
 7. Confirm success (a success message or the post listed under scheduled), and save a proof
@@ -85,7 +106,7 @@ The upload pages change their layout often. Don't rely on remembered button posi
 9. Wait 2-5 minutes before the next upload, then run `can-upload` again.
 
 If a login page or security check appears: stop, ask the member to handle it in the browser
-window, then continue. If an upload fails **twice** on one event, run
+window, then continue (unattended: skip that platform for today and report it in `last-run.md`). If an upload fails **twice** on one event, run
 `cards set <id> failed --by claude --note "<reason>"` and move on. The card then shows under
 «Таныг хүлээж» and the member can retry it from the app. Tell the member in Mongolian.
 
@@ -128,5 +149,5 @@ If `instagram_scheduler` is `none`: the `meta` event can't be scheduled. Options
 ## After scheduling
 
 Report to the daily run (or to the member when called directly), in Mongolian: how many events
-were scheduled, which cards became `scheduled`, failures with reasons, what was left for
+were scheduled, which cards became `scheduled`, failures with reasons, cards moved to a new date or failed because the time was already past, what was left for
 tomorrow because of the pace limit or a cooldown, and anything the member must do.

@@ -66,6 +66,13 @@ export function markUploaded(card, event, publishAt, {by, now}) {
     ? applyStatus(c, "scheduled", {by, now}) : c;
 }
 
+export function moveCard(card, date, {by, now}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date))) throw new Error(`bad date ${date}`);
+  if (!["idea","draft","waiting","approved","failed"].includes(card.status) || Object.values(card.uploaded ?? {}).some(Boolean))
+    throw new Error("move needs a card with nothing uploaded yet");
+  return {...card, date, history: [...card.history, historyLine(now, by, card.status, card.status, `moved: ${card.date} → ${date}`)]};
+}
+
 export function columnOf(card) {
   return COLUMNS.find(c => c.statuses.includes(card.status))?.key ?? null;
 }

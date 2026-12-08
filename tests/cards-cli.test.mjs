@@ -74,3 +74,26 @@ test("media command changes media and platforms, refuses adding an event", () =>
     assert.equal(bad.status, 1); assert.match(bad.stderr, /cannot add event tiktok/);
   } finally { rmSync(tmp, {recursive:true, force:true}); }
 });
+
+test("move changes the date, refuses a full day and an uploaded card", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "goat-"));
+  try {
+    const mk = (o) => run(tmp, ["new", "-"], JSON.stringify({platforms:["instagram","tiktok"], media:"carousel", date:"2026-12-10", times:{meta:"12:30", tiktok:"20:00"}, ...o})).stdout.trim();
+    const a = mk({}), b = mk({date:"2026-12-11"}), c = mk({date:"2026-12-12"});
+    const m = run(tmp, ["move", a, "2026-12-13", "--by", "claude"]);
+    assert.equal(m.status, 0, m.stderr);
+    const card = JSON.parse(readFileSync(join(tmp, "posts", a, "card.json"), "utf8"));
+    assert.equal(card.date, "2026-12-13"); assert.deepEqual(card.times, {meta:"12:30", tiktok:"20:00"});
+    assert.match(card.history.at(-1), /moved: 2026-12-10 → 2026-12-13/);
+    // day 13 now holds 2 events: another card cannot join it
+    const full = run(tmp, ["move", b, "2026-12-13", "--by", "claude"]);
+    assert.equal(full.status, 1); assert.match(full.stderr, /2026-12-13/);
+    assert.equal(JSON.parse(readFileSync(join(tmp, "posts", b, "card.json"), "utf8")).date, "2026-12-11");
+    assert.equal(run(tmp, ["move", b, "13/12", "--by", "claude"]).status, 1);
+    // uploaded card cannot move
+    for (const s of ["draft", "approved"]) run(tmp, ["set", c, s, "--by", "claude"]);
+    run(tmp, ["uploaded", c, "meta", "2026-12-12T12:30", "--by", "claude"]);
+    const up = run(tmp, ["move", c, "2026-12-20", "--by", "claude"]);
+    assert.equal(up.status, 1); assert.match(up.stderr, /nothing uploaded yet/);
+  } finally { rmSync(tmp, {recursive:true, force:true}); }
+});

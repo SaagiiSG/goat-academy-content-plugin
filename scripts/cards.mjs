@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { newCard, applyStatus, changeMedia, boardSummary, markUploaded } from "./lib/card-core.mjs";
+import { newCard, applyStatus, changeMedia, boardSummary, markUploaded, moveCard } from "./lib/card-core.mjs";
 import { planSlots, checkPace, canUpload, logUpload } from "./lib/pace.mjs";
 
 export const GOAT_HOME = process.env.GOAT_HOME || join(homedir(), ".goat-academy");
@@ -91,6 +91,16 @@ async function main(argv) {
     const [id, media] = pos;
     if (!id || !media || !o.platforms || !o.by) throw new Error("usage: media <id> <media> --platforms a,b --by <who> [--note t]");
     await updateCard(id, home, c => changeMedia(c, media, o.platforms.split(","), {by: o.by, now, note: o.note}));
+  } else if (cmd === "move") {
+    const [id, date] = pos;
+    if (!id || !date || !o.by) throw new Error("usage: move <id> <YYYY-MM-DD> --by <who>");
+    const others = (await readCards(home)).filter(x => x.id !== id && x.date && !["skipped", "posted"].includes(x.status));
+    await updateCard(id, home, c => {
+      const next = moveCard(c, date, {by: o.by, now});
+      const problems = checkPace([...others, next].map(x => ({date: x.date, times: x.times ?? {}})));
+      if (problems.length) throw new Error(problems.join("\n"));
+      return next;
+    });
   } else if (cmd === "list") {
     let cards = await readCards(home);
     if (o.status) cards = cards.filter(c => o.status.split(",").includes(c.status));
@@ -123,7 +133,7 @@ async function main(argv) {
     await updateCard(id, home, c => markUploaded(c, event, publishAt, {by: o.by, now}));
     // Card first: if it throws, the log gets no entry.
     await writeState({upload_log: logUpload(await readState(home), {card: id, event, publish_at: publishAt}, now).upload_log}, home);
-  } else throw new Error("usage: cards.mjs new|set|media|list|board|plan-slots|check-pace|can-upload|uploaded");
+  } else throw new Error("usage: cards.mjs new|set|media|list|board|move|plan-slots|check-pace|can-upload|uploaded");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
