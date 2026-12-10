@@ -14,4 +14,29 @@ export type ViewProps = {
   onOpen: (id: string) => void // opens the card sheet
   onAct: (c: Post, a: Action, text?: string, files?: File[]) => void // "answer" | "footage" | "approve" | "skip" | "change" | ...
   onMakeNext: () => void
+  chat: ChatHooks
+}
+
+/** progress.json from `cards.mjs progress`: goat-make's current step. */
+export type Progress = { card: string; n: number; total: number; label: string; paid: boolean; at: string }
+
+/** createChat's state (chat-run.mjs). */
+export type ChatState = {
+  status: "checking" | "idle" | "working" | "stopped" | "signedOut" | "unavailable"
+  reason: "" | "noBinary" | "notMac" | "noAuto" | "spawnFail"
+  envWarn: boolean
+  messages: { role: "me" | "claude" | "app"; text: string; at: string; kind?: "next" }[]
+  activity: string
+  needsCode: string | null
+}
+
+/** What the views use to reach the chat panel. */
+export type ChatHooks = {
+  running: boolean
+  activity: string
+  progress: Progress | null
+  send: (text: string) => void
+  prefill: (text: string) => void
+  openCode: (prompt: string) => void
+  focusQuestion: (id: string) => void
 }

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { appendTaste, cacheBoard, cachedBoard, loadBoard, openClaudeCode, queueRequest, saveFootage, setStatus } from "./data.mjs"
+import { createChat } from "./chat-run.mjs"
+import { nextStep } from "./today.mjs"
 import { drawIcon } from "./icon"
 import { errText, t } from "./copy"
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { cn } from "@/lib/utils"
 import { Board } from "@/components/Board"
 import { CardSheet, type Action } from "@/components/CardSheet"
+import { ChatPanel, type PanelApi, type Step } from "@/components/ChatPanel"
 import { InstallGate } from "@/components/InstallGate"
 import { TopStrip } from "@/components/TopStrip"
 import { StatsView } from "@/components/Views"
@@ -13,6 +16,7 @@ import { MonthView } from "@/components/MonthView"
 import { SettingsView } from "@/components/SettingsView"
 import { StrategyView } from "@/components/StrategyView"
 import { TodayView } from "@/components/TodayView"
+import type { ChatHooks, ChatState } from "@/components/types"
 
 type Post = Record<string, any>
 // Always the same object: options that differ from the window's rebuild it and reload the page.
@@ -51,7 +55,12 @@ export function App() {
   const again = useRef(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const toastRef = useRef<HTMLDivElement>(null)
+  const [chatState, setChatState] = useState<ChatState | null>(null)
+  const [askStop, setAskStop] = useState(false) // the stop confirmation: ChatPanel draws it, the menu bar can open it too
+  const chat = useRef<ReturnType<typeof createChat> | null>(null)
+  const panel = useRef<PanelApi>(null)
   const full = perm === "granted"
+  const canChat = full && !!desktop?.childProcess && !!desktop?.os
 
   const recheck = useCallback(async (d = desktop) => setPerm(await fullAccess(d)), [desktop])
 
@@ -90,6 +99,13 @@ export function App() {
     }
   }, [desktop, full])
 
+  // One chat per window. check() costs no Claude usage; the greeting needs it idle.
+  useEffect(() => {
+    if (!canChat || chat.current) return
+    const c = (chat.current = createChat(desktop, setChatState))
+    c.check().then(() => c.state().status === "idle" && c.greet())
+  }, [canChat, desktop])
+
   useEffect(() => {
     if (full) refresh()
     // Full access on: refresh the board. Not yet: the state can still be settling, so look again.
@@ -112,15 +128,18 @@ export function App() {
     } catch { /* no popover support: the toast stays hidden, the board still updates */ }
   }, [toast])
 
+  /** Resolves true when the write went through, so the chat keeps the typed text when it did not. */
   const run = async (key: string, fn: () => Promise<string>) => {
-    if (inflight.current.has(key)) return
+    if (inflight.current.has(key)) return false
     inflight.current.add(key)
     setBusy((b) => [...b, key])
     try {
       say(await fn())
       setOpenId((id) => (id === key ? null : id)) // close only if the sheet still shows this card
+      return true
     } catch (e) {
       say(errText(e), true)
+      return false
     } finally {
       inflight.current.delete(key)
       setBusy((b) => b.filter((k) => k !== key))
@@ -178,8 +197,19 @@ export function App() {
     setStart(v)
     try { localStorage.setItem(START_KEY, v) } catch { /* storage may be blocked: the choice lasts this session */ }
   }
+  const cs: ChatState = chatState ?? { status: !perm || canChat ? "checking" : "unavailable", reason: "", envWarn: false, messages: [], activity: "", needsCode: null }
+  const running = cs.status === "working"
+  const progress = board?.progress ?? null
+  const step: Step = nextStep(cards, { progress, running, state: board?.state ?? {}, now: new Date() })
+  const openCode = (prompt: string) => void openClaudeCode(desktop, prompt).catch((e: unknown) => say(errText(e), true))
+  const chatHooks: ChatHooks = {
+    running, activity: cs.activity, progress, openCode,
+    send: (text) => void chat.current?.send(text),
+    prefill: (text) => panel.current?.prefill(text),
+    focusQuestion: (id) => panel.current?.focusQuestion(id),
+  }
   const home = {
-    plan, cards, pending, canAct, state: board?.state ?? {}, results: board?.results ?? [],
+    plan, cards, pending, canAct, state: board?.state ?? {}, results: board?.results ?? [], chat: chatHooks,
     busy: (id: string) => busy.includes(id),
     onOpen: setOpenId,
     onAct: (c: Post, a: Action, text = "", files: File[] = []) => act(c)(a, text, files),
@@ -192,38 +222,55 @@ export function App() {
         <span className="size-1.5 rounded-full bg-primary" aria-hidden />
         {t.app}
       </header>
-      <TopStrip
-        views={VIEWS}
-        view={view}
-        onView={setView}
-        waiting={cards.filter((c) => c.status === "waiting" || c.status === "failed").length}
-        skipped={cards.filter((c) => c.status === "skipped").length}
-        showSkipped={showSkipped}
-        onToggleSkipped={() => setShowSkipped((v) => !v)}
-        onMakeNext={home.onMakeNext}
-        busy={busy.includes(STUDIO)}
-        canAct={canAct}
-      />
-      {!full && perm && <InstallGate desktop={desktop} perm={perm} onRecheck={() => recheck()} />}
-      {loadError && (
-        <div className="gutter pt-3">
-          <Alert variant="destructive"><AlertTitle>{t.loadFail} {loadError}</AlertTitle></Alert>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <TopStrip
+            views={VIEWS}
+            view={view}
+            onView={setView}
+            waiting={cards.filter((c) => c.status === "waiting" || c.status === "failed").length}
+            skipped={cards.filter((c) => c.status === "skipped").length}
+            showSkipped={showSkipped}
+            onToggleSkipped={() => setShowSkipped((v) => !v)}
+            onMakeNext={home.onMakeNext}
+            busy={busy.includes(STUDIO)}
+            canAct={canAct}
+          />
+          {!full && perm && <InstallGate desktop={desktop} perm={perm} onRecheck={() => recheck()} />}
+          {loadError && (
+            <div className="gutter pt-3">
+              <Alert variant="destructive"><AlertTitle>{t.loadFail} {loadError}</AlertTitle></Alert>
+            </div>
+          )}
+          {board?.missing ? (
+            <div className="gutter pt-3">
+              <Alert><AlertTitle>{t.missing}</AlertTitle></Alert>
+            </div>
+          ) : (
+            <>
+              {view === "today" && <TodayView {...home} />}
+              {view === "month" && <MonthView {...home} />}
+              {view === "strategy" && <StrategyView {...home} />}
+              {view === "board" && <Board cards={cards} pending={pending} showSkipped={showSkipped} onOpen={setOpenId} />}
+              {view === "stats" && <StatsView plan={plan} cards={cards} results={board?.results ?? []} />}
+              {view === "settings" && <SettingsView views={VIEWS} start={start} onStart={pickStart} />}
+            </>
+          )}
         </div>
-      )}
-      {board?.missing ? (
-        <div className="gutter pt-3">
-          <Alert><AlertTitle>{t.missing}</AlertTitle></Alert>
-        </div>
-      ) : (
-        <>
-          {view === "today" && <TodayView {...home} />}
-          {view === "month" && <MonthView {...home} />}
-          {view === "strategy" && <StrategyView {...home} />}
-          {view === "board" && <Board cards={cards} pending={pending} showSkipped={showSkipped} onOpen={setOpenId} />}
-          {view === "stats" && <StatsView plan={plan} cards={cards} results={board?.results ?? []} />}
-          {view === "settings" && <SettingsView views={VIEWS} start={start} onStart={pickStart} />}
-        </>
-      )}
+        <ChatPanel
+          api={panel}
+          chat={chat.current}
+          st={cs}
+          step={step}
+          cards={cards}
+          canAct={canAct}
+          onAct={home.onAct}
+          onOpen={setOpenId}
+          openCode={openCode}
+          askStop={askStop}
+          setAskStop={setAskStop}
+        />
+      </div>
       <CardSheet
         card={open}
         desktop={full ? desktop : null}

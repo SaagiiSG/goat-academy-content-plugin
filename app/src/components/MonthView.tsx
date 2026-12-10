@@ -44,8 +44,9 @@ export function MonthView({ plan, cards, pending, canAct, busy, onOpen, onAct }:
   const mix = plan.mix && typeof plan.mix === "object" ? plan.mix : {}
 
   return (
-    <div className="gutter flex min-h-0 flex-1 gap-5 pb-4 [overflow-wrap:anywhere]">
-      <aside className="hidden w-52 shrink-0 flex-col gap-2 overflow-y-auto border-r pr-3 text-xs lg:flex">
+    <div className="gutter @container flex min-h-0 flex-1 gap-5 pb-4 [overflow-wrap:anywhere]">
+      {/* The view's own width, not the window's: the chat panel takes 370 px of it. */}
+      <aside className="hidden w-52 shrink-0 flex-col gap-2 overflow-y-auto border-r pr-3 text-xs @5xl:flex">
         <p className="text-muted-foreground">{t.goal}</p>
         <p className="text-2xl leading-snug font-semibold">{s(plan.goal) || t.noGoal}</p>
         <p className={H}>{t.avatar}</p>

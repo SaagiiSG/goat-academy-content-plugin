@@ -1,4 +1,6 @@
 // Dev only: a fake desktop over in-memory fixture cards, at least one per column. Imported under import.meta.env.DEV.
+import { ENV_CMD } from "./chat.mjs"
+
 const files = new Map<string, string>()
 const sizes = new Map<string, number>()
 const put = (p: string, o: unknown) => files.set(p, typeof o === "string" ? o : JSON.stringify(o))
@@ -82,6 +84,37 @@ if (real && location.search.includes("real")) {
   put(`${H}/state.json`, { setup_done: true, ...real.state })
 }
 
+// Chat fakes: a claude binary, `auth status`, the login-shell env, and a process that answers every stdin line.
+// ?chat=off: no binary and every exec fails, to show the panel's fallback.
+const chatOff = location.search.includes("chat=off")
+if (!chatOff) put("/Users/dev/.local/bin/claude", "")
+const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 })
+const tool = (description: string) => ({ type: "assistant", message: { content: [{ type: "tool_use", name: "Bash", input: { description } }] } })
+function fakeClaude() {
+  const h: Record<string, ((...a: unknown[]) => void)[]> = {}
+  const on = (k: string) => (name: string, f: (...a: unknown[]) => void) => void (h[k + name] ??= []).push(f)
+  const fire = (k: string, ...a: unknown[]) => h[k]?.forEach((f) => f(...a))
+  const out = (ev: unknown) => fire("outdata", JSON.stringify(ev) + "\n")
+  const timers: ReturnType<typeof setTimeout>[] = []
+  let first = true
+  return {
+    stdout: { on: on("out") },
+    stderr: { on: on("err") },
+    on: on(""),
+    stdin: {
+      async write() {
+        if (first) out({ type: "system", subtype: "init", session_id: "dev", permissionMode: "auto" })
+        first = false
+        const reply = { type: "assistant", message: { content: [{ type: "text", text: "Бэлэн боллоо. Слайдуудыг Өнөөдөр хэсэгт батлуулахаар тавьлаа." }] } }
+        const steps: [number, unknown][] = [[1000, tool("Картын санааг уншиж байна")], [2000, tool("Слайд зурж байна")], [3000, reply], [3000, { type: "result", subtype: "success", is_error: false, result: "" }]]
+        for (const [ms, ev] of steps) timers.push(setTimeout(() => out(ev), ms))
+      },
+      async end() {},
+    },
+    async kill() { timers.forEach(clearTimeout); setTimeout(() => fire("exit", 0)) },
+  }
+}
+
 const kids = (dir: string) => {
   const seen = new Map<string, boolean>()
   for (const k of files.keys()) if (k.startsWith(dir + "/")) {
@@ -103,6 +136,15 @@ export const mockDesktop = {
     async rename(a: string, b: string) { files.set(b, files.get(a)!); files.delete(a) },
   },
   shell: { async openPath() {} },
+  os: { async homedir() { return "/Users/dev" }, async platform() { return "darwin" }, async username() { return "dev" } },
+  childProcess: {
+    async exec(cmd: string) {
+      if (chatOff) throw new Error("exec off")
+      if (cmd.endsWith("auth status")) return ok('{"loggedIn":true}')
+      return ok(cmd === ENV_CMD ? "profile noise\n__GOAT_ENV__\0PATH=/usr/bin\0KIE_API_KEY=dev\0" : "")
+    },
+    spawn() { if (chatOff) throw new Error("spawn off"); return fakeClaude() },
+  },
   notification: { async show() {} },
   permissions: { async state() { return "granted" } },
 }

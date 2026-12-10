@@ -55,7 +55,8 @@ export function StrategyView(p: ViewProps) {
   const count = (m: string) => all.filter((c) => c.mission === m).length
 
   return (
-    <div className="gutter grid min-h-0 flex-1 gap-4 pt-3 pb-4" style={{ gridTemplateColumns: "156px 100px 1fr 214px 184px" }}>
+    // Beside the chat panel the five columns don't fit (~730 px): scroll sideways, as Самбар does.
+    <div className="gutter grid min-h-0 flex-1 gap-4 overflow-x-auto pt-3 pb-4" style={{ gridTemplateColumns: "156px 100px minmax(240px,1fr) 214px 184px" }}>
       <div className={col + "overflow-y-auto"}>
         <Head n={0} r={`${short(s(plan.start))} – ${short(s(plan.end))}`} />
         <p className="text-2xl leading-snug font-bold [overflow-wrap:anywhere]">{goal || t.noGoal}</p>

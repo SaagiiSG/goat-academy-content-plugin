@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APP_NOTE, ENV_CMD, FALLBACK_ENV, cleanEnv, findClaudeBinary, lineSplitter, needsClaudeCode, spawnArgs, toUpdate } from "../app/src/chat.mjs";
+import { APP_NOTE, ENV_CMD, FALLBACK_ENV, cleanEnv, findClaudeBinary, lineSplitter, needsClaudeCode, routeSend, spawnArgs, toUpdate } from "../app/src/chat.mjs";
 
 const AS = "/h/Library/Application Support/Claude/claude-code";
 const bin = (v, h) => `${AS}/${v}/${h}/claude.app/Contents/MacOS/claude`;
@@ -82,4 +82,11 @@ test("lineSplitter skips lines that are not objects", () => {
 test("findClaudeBinary falls through when Application Support throws", async () => {
   const fs = { exists: async p => p === "/opt/homebrew/bin/claude" || p === AS, readdir: async () => { throw new Error("EACCES"); } };
   assert.equal(await findClaudeBinary(fs, "/h", "darwin"), "/opt/homebrew/bin/claude");
+});
+
+test("routeSend: active question answers, skip goes to Claude", () => {
+  assert.equal(routeSend({ id: "p0005" }, false), "answer");
+  assert.equal(routeSend({ id: "p0005" }, true), "claude");
+  assert.equal(routeSend(null, false), "claude");
+  assert.equal(routeSend(null, true), "claude");
 });

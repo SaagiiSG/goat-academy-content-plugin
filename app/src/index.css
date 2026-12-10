@@ -28,6 +28,7 @@
   --angle-1: #2a78d6;
   --angle-2: #1baf7a;
   --angle-3: #eda100;
+  --ok: #4cb782; /* the chat's "working" dot; one value reads on both themes */
   --radius: 0.75rem;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }

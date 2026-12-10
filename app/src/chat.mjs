@@ -106,3 +106,6 @@ export function spawnArgs(chat, today) {
   if (chat.session_id && chat.session_date === today) args.push("--resume", chat.session_id);
   return args;
 }
+
+/** Where the composer's text goes: an active waiting question takes it as an answer, unless the member pressed «Алгасах». */
+export const routeSend = (activeQuestion, skipped) => (activeQuestion && !skipped ? "answer" : "claude");
