@@ -23,7 +23,7 @@ export type Step = { kind: string; card: Post | null; progress: Progress | null;
 type Msg = { role: string; text: unknown; at: string; kind?: string }
 
 /** The Claude chat on the right (spec 5.4, mockup A). App owns the chat process; this draws it and routes the composer. */
-export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, openCode, send, onError, askStop, setAskStop }: {
+export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, openCode, send, onError, askStop, setAskStop, trayOk }: {
   api: RefObject<PanelApi | null>
   chat: { send: (text: string) => Promise<boolean>; stop: () => Promise<void>; signIn: () => Promise<void> } | null
   st: ChatState
@@ -37,6 +37,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   onError: (e: unknown) => void // App's error toast
   askStop: boolean
   setAskStop: (open: boolean) => void
+  trayOk: boolean // the menu-bar item is up, so closing the window keeps Claude running
 }) {
   const [text, setText] = useState("")
   const [saved, setSaved] = useState<Msg[]>([]) // answers saved this session: shown here, never written to chat.json
@@ -184,6 +185,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
             ? <Button variant="outline" size="sm" className="ml-auto" onClick={() => setAskStop(true)}><Square />{c.stop}</Button>
             : <Button size="icon-sm" className="ml-auto" aria-label={c.send} disabled={off || !text.trim()} onClick={submit}><ArrowUp /></Button>}
         </div>
+        {working && !trayOk && <p className="text-xs text-muted-foreground">{c.closeWarn}</p>}
       </div>
 
       {/* shortcut: a native <dialog> in the shadcn AlertDialog's look; base-ui AlertDialog measured +53 KB against a ~20 KB budget (9 Dec). */}

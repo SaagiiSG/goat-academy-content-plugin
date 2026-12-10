@@ -24,7 +24,7 @@ export function InstallGate({ desktop, perm, onRecheck }: { desktop: any; perm: 
     setMsg("")
     setAsking(true)
     try {
-      const st = (await desktop.permissions.request(["full-access", "notifications"]))?.["full-access"]
+      const st = (await desktop.permissions.request(["full-access", "notifications", "menu-bar"]))?.["full-access"]
       if (st && st !== "granted") setMsg(st === "denied" ? t.permDenied : st === "unavailable" ? t.permUnavailable : t.permAgain)
     } catch (e) {
       setMsg(`${t.permFail} (${String((e as Error)?.message ?? e).split(":")[0]})`)

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { appendTaste, cacheBoard, cachedBoard, loadBoard, openClaudeCode, queueRequest, saveFootage, setStatus } from "./data.mjs"
 import { createChat } from "./chat-run.mjs"
 import { nextStep } from "./today.mjs"
-import { drawIcon } from "./icon"
+import { drawIcon, drawTrayIcon } from "./icon"
 import { errText, t } from "./copy"
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { cn } from "@/lib/utils"
@@ -55,6 +55,7 @@ export function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const toastRef = useRef<HTMLDivElement>(null)
   const [chatState, setChatState] = useState<ChatState | null>(null)
+  const [trayOk, setTrayOk] = useState(false)
   const [askStop, setAskStop] = useState(false) // the stop confirmation: ChatPanel draws it, the menu bar can open it too
   const chat = useRef<ReturnType<typeof createChat> | null>(null)
   const panel = useRef<PanelApi>(null)
@@ -196,6 +197,24 @@ export function App() {
   const running = cs.status === "working"
   const progress = board?.progress ?? null
   const step: Step = nextStep(cards, { progress, running, state: board?.state ?? {}, now: new Date() })
+  const trayTitle = running ? (step.progress ? `${step.progress.n}/${step.progress.total}` : "…") : ""
+  // The item goes away on reload, so set it on every load. Only when already granted: never prompt from here.
+  useEffect(() => {
+    if (!desktop?.tray) return
+    let live = true
+    ;(async () => {
+      const ok = (await desktop.permissions?.state("menu-bar").catch(() => "")) === "granted" &&
+        (await desktop.tray.set({
+          icon: drawTrayIcon(), title: trayTitle, toolTip: t.app,
+          menu: [
+            { label: t.chat.open, click: () => desktop.window.show() },
+            ...(running ? [{ label: t.chat.stop, click: () => desktop.window.show().then(() => setAskStop(true)) }] : []),
+          ],
+        }).catch(() => false))
+      if (live) setTrayOk(!!ok)
+    })()
+    return () => { live = false }
+  }, [desktop, perm, running, trayTitle])
   const onError = (e: unknown) => say(errText(e), true)
   const openCode = (prompt: string) => void openClaudeCode(desktop, prompt).catch(onError)
   const chatHooks: ChatHooks = {
@@ -269,6 +288,7 @@ export function App() {
           onError={onError}
           askStop={askStop}
           setAskStop={setAskStop}
+          trayOk={trayOk}
         />
       </div>
       <CardSheet

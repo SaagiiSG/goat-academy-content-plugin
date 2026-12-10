@@ -16,7 +16,7 @@ the member is in Mongolian, in plain spoken words; marketing words (hook, avatar
 stay in English. The app costs nothing extra: it uses the member's Claude plan only.
 
 The app is one built file: `${CLAUDE_PLUGIN_ROOT}/skills/goat-studio/assets/studio.html`
-(about 160 KB). The Artifact tool publishes it into the member's own claude.ai account. The
+(about 175 KB). The Artifact tool publishes it into the member's own claude.ai account. The
 member then installs that artifact as a desktop app from the Claude desktop app.
 
 Never delete an artifact. Never print or ask for anything from `keys.env`. Do this skill in the
@@ -49,7 +49,7 @@ skipped: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step app --skipped`. Do
 
 1. Copy `${CLAUDE_PLUGIN_ROOT}/skills/goat-studio/assets/studio.html` into your scratchpad (or
    the working folder): the Artifact tool publishes from there.
-2. Read the whole copy (at most 160 KB, short lines). The tool refuses a file you have not read.
+2. Read the whole copy (at most 175 KB, short lines). The tool refuses a file you have not read.
 3. Publish it with the Artifact tool:
    - `file_path`: the copy
    - `capabilities: {desktop: {}}` (no `room`: the 8 Dec spike showed `sendToClaudeSession` has no session from the installed window; see docs/research/2026-12-app-spike.md)
@@ -65,7 +65,7 @@ skipped: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" step app --skipped`. Do
    2. «Artifact-ын цэс (menu)-ийг дарна уу.»
    3. «"Install as app" гэснийг дарна уу.»
    4. «Суусан аппаа нээнэ үү.»
-   5. «Файлд хандах эрх асуувал зөвшөөрнө үү. Өмнө нь татгалзсан бол апп дээрх
+   5. «Файлд хандах эрх асуувал зөвшөөрнө үү. Menu-bar (дээд цэс)-ийн эрхийг мөн зөвшөөрнө үү: цонхыг хаасан ч Claude ажлаа үргэлжлүүлнэ. Өмнө нь татгалзсан бол апп дээрх
       "Эрхийн тохиргоо" товчийг дарж асаана.»
    If the member sees "Апп болгон суулгах" in the page and no install option, they are in a
    browser: send them back to step 1 in the desktop app.
@@ -94,7 +94,8 @@ Used when the hook says the plugin version differs from `app_version`, or when a
 4. Set `state.json` `app_version` to the plugin version. Keep `app_url` and every other key.
 5. Tell the member in Mongolian: the app is updated; close and reopen «GOAT студи» to see it.
    They do not install again. Every new version asks for file access again, so the app opens in
-   «Зөвхөн харах горим»: they press «Эрх өгөх» and allow, once per update.
+   «Зөвхөн харах горим»: they press «Эрх өгөх» and allow, once per update. The same box also asks for menu-bar
+   (the top menu): allow it too, it keeps Claude working when the window is closed.
 
 ## Editing state.json
 
