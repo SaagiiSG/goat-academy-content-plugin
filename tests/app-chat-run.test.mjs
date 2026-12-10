@@ -9,7 +9,7 @@ const init = (mode = "auto") => ({ type: "system", subtype: "init", session_id: 
 const say = text => ({ type: "assistant", message: { content: [{ type: "text", text }] } });
 const done = { type: "result", subtype: "success", is_error: false, result: "ok" };
 
-function setup({ chatJson, auth = '{"loggedIn":true}', platform = "darwin", date = new Date(2026, 11, 9, 10) } = {}) {
+function setup({ chatJson, auth = '{"loggedIn":true}', platform = "darwin", gate = null, status = null, date = new Date(2026, 11, 9, 10) } = {}) {
   const files = new Map(chatJson === undefined ? [] : [["~/.goat-academy/chat.json", chatJson]]);
   const fs = {
     exists: async p => files.has(p) || p === BIN,
@@ -35,8 +35,8 @@ function setup({ chatJson, auth = '{"loggedIn":true}', platform = "darwin", date
   const execs = [];
   const exec = async cmd => {
     execs.push(cmd);
-    if (cmd === ENV_CMD) return { stdout: "__GOAT_ENV__\0MARK=1\0PATH=/usr/bin\0", stderr: "", code: 0 };
-    if (cmd.endsWith("auth status")) return { stdout: auth, stderr: "", code: 0 };
+    if (cmd === ENV_CMD) { await gate; return { stdout: "__GOAT_ENV__\0MARK=1\0ANTHROPIC_API_KEY=k\0PATH=/usr/bin\0", stderr: "", code: 0 }; }
+    if (cmd.endsWith("auth status")) return { stdout: auth, stderr: "", code: status ?? 0 };
     return { stdout: "", stderr: "", code: 0 };
   };
   const desktop = { fs, childProcess: { exec, spawn }, os: { platform: async () => platform, homedir: async () => "/h", username: async () => "u" } };
@@ -146,4 +146,37 @@ test("no binary and spawn error", async () => {
   await chat.send("hi");
   procs[0].fire("error", new Error("EPERM"));
   assert.equal(chat.state().reason, "spawnFail");
+});
+
+test("noAuto: later lines in the same chunk are ignored", async () => {
+  const { chat, procs } = setup();
+  await chat.check();
+  await chat.send("hi");
+  procs[0].h.outdata.forEach(f => f([init("default"), say("late"), done].map(e => JSON.stringify(e)).join("\n") + "\n"));
+  assert.equal(chat.state().status, "unavailable");
+  assert.equal(chat.state().reason, "noAuto");
+  assert.equal(chat.state().messages.some(m => m.role === "claude"), false);
+});
+
+test("send during a slow check is refused, then works with the cleaned env", async () => {
+  let open;
+  const gate = new Promise(r => (open = r));
+  const { chat, procs } = setup({ gate });
+  const checking = chat.check();
+  await tick(); await tick();
+  assert.equal(await chat.send("early"), false);
+  assert.equal(chat.state().messages.length, 0);
+  assert.equal(procs.length, 0);
+  open();
+  await checking;
+  assert.equal(chat.state().status, "idle");
+  assert.equal(await chat.send("ok"), true);
+  assert.equal(procs[0].opts.env.MARK, "1");
+  assert.equal("ANTHROPIC_API_KEY" in procs[0].opts.env, false);
+});
+
+test("auth status with a non-zero exit code still parses", async () => {
+  const { chat } = setup({ auth: '{"loggedIn":false}', status: 1 });
+  await chat.check();
+  assert.equal(chat.state().status, "signedOut");
 });

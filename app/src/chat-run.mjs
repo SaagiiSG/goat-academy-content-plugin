@@ -12,6 +12,7 @@ export function createChat(desktop, onChange, now = () => new Date(), sleep = ms
   const { fs, childProcess: cp, os } = desktop;
   const s = { status: "checking", reason: "", envWarn: false, messages: [], activity: "", needsCode: null };
   let data = { messages: [] }; // chat.json: messages, session_id, session_date, greeted
+  const dead = new WeakSet(); // platform ChildProcess objects may be frozen: never assign onto them
   let home = "", bin = null, env = null, proc = null, pending = null, said = false, saving = Promise.resolve();
   const today = () => ymd(now());
   const state = () => ({ ...s, messages: [...s.messages] });
@@ -33,13 +34,15 @@ export function createChat(desktop, onChange, now = () => new Date(), sleep = ms
     try { data = JSON.parse(await fs.readFile(CHAT, "utf8")); if (!Array.isArray(data.messages)) throw 0; } catch { data = { messages: [] }; }
     s.messages = data.messages;
     home = await os.homedir();
-    bin = await findClaudeBinary(fs, home, await os.platform());
-    if (!bin) return set({ status: "unavailable", reason: (await os.platform()) === "darwin" ? "noBinary" : "notMac" });
+    bin = null; // send() stays refused until check() is done
+    const found = await findClaudeBinary(fs, home, await os.platform());
+    if (!found) return set({ status: "unavailable", reason: (await os.platform()) === "darwin" ? "noBinary" : "notMac" });
     let loggedIn = true;
-    try { loggedIn = JSON.parse((await cp.exec(`"${bin}" auth status`)).stdout).loggedIn !== false; } catch { /* cannot tell: let the first message find out */ }
+    try { loggedIn = JSON.parse((await cp.exec(`"${found}" auth status`)).stdout).loggedIn !== false; } catch { /* cannot tell: let the first message find out */ }
     let raw = null;
     try { raw = cleanEnv((await cp.exec(ENV_CMD, { timeout: 10000 })).stdout, home); } catch { /* fall back below */ }
     env = raw ?? FALLBACK_ENV(home, await os.username());
+    bin = found;
     set({ envWarn: raw === null, status: loggedIn ? "idle" : "signedOut" });
   }
 
@@ -62,24 +65,24 @@ export function createChat(desktop, onChange, now = () => new Date(), sleep = ms
   function spawnProc() {
     let p;
     try { p = cp.spawn(bin, spawnArgs(data, today()), { cwd: `${home}/.goat-academy`, env }); } catch { return set({ status: "unavailable", reason: "spawnFail" }); }
-    p.dead = false;
     const split = lineSplitter();
-    p.stdout.on("data", chunk => { if (p === proc) for (const ev of split(chunk)) { const u = toUpdate(ev); if (u) onUpdate(u); } });
-    p.on("exit", () => { p.dead = true; if (p !== proc) return; proc = null; said = false; if (s.status === "working") set({ status: "stopped", activity: "" }); });
-    p.on("error", () => { p.dead = true; if (p !== proc) return; proc = null; set({ status: "unavailable", reason: "spawnFail" }); });
+    p.stdout.on("data", chunk => { if (p === proc) for (const ev of split(chunk)) { if (p !== proc) break; const u = toUpdate(ev); if (u) onUpdate(u); } });
+    p.on("exit", () => { dead.add(p); if (p !== proc) return; proc = null; said = false; if (s.status === "working") set({ status: "stopped", activity: "" }); });
+    p.on("error", () => { dead.add(p); if (p !== proc) return; proc = null; set({ status: "unavailable", reason: "spawnFail" }); });
     proc = p;
   }
 
   async function send(text) {
-    if (!bin || s.status === "unavailable" || s.status === "signedOut") return;
+    if (!bin || s.status === "checking" || s.status === "unavailable" || s.status === "signedOut") return false;
     set({ needsCode: null });
     await add("me", text);
     pending ||= (async () => { if (!proc) spawnProc(); })().finally(() => { pending = null; });
     await pending;
     const p = proc;
-    if (!p) return;
+    if (!p) return false;
     set({ status: "working" });
     await p.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: text } }) + "\n");
+    return true;
   }
 
   async function stop() {
@@ -88,7 +91,7 @@ export function createChat(desktop, onChange, now = () => new Date(), sleep = ms
     proc = null; said = false;
     set({ status: "stopped", activity: "" });
     await p.kill("SIGINT");
-    sleep(KILL_AFTER).then(() => { if (!p.dead) return p.kill("SIGKILL"); });
+    sleep(KILL_AFTER).then(() => { if (!dead.has(p)) return p.kill("SIGKILL"); });
   }
 
   async function signIn() {
