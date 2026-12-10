@@ -67,7 +67,7 @@ export function createChat(desktop, onChange, now = () => new Date(), sleep = ms
       if (u.error && !said && u.text) add("claude", u.text);
       said = false;
       ended();
-      const out = u.error && /login|logged in|auth|token/i.test(u.text); // an expired sign-in: «Claude-д нэвтрэх», then a fresh process
+      const out = u.error && /\/login|logged in|authenticat|unauthori[sz]ed|oauth|invalid api key|\b401\b/i.test(u.text); // an expired sign-in: «Claude-д нэвтрэх», then a fresh process
       if (out) drop();
       set({ status: out ? "signedOut" : "idle", activity: "" });
     }

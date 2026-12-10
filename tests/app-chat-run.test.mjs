@@ -254,6 +254,25 @@ test("an auth error result shows the sign-in check and ends the process", async 
   assert.equal(other.chat.state().status, "idle");
 });
 
+test("a token-count error is not a sign-out; an expired OAuth token is", async () => {
+  for (const [text, want] of [
+    ["Prompt is too long: 210000 tokens > 200000 maximum", "idle"],
+    ["OAuth token has expired. Please obtain a new token or refresh your existing token.", "signedOut"],
+    ["Not logged in · Please run /login", "signedOut"],
+    ['Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error"}}', "signedOut"],
+    ["Claude usage limit reached. Your limit will reset at 5pm", "idle"],
+    ["API Error: 529 Overloaded", "idle"],
+  ]) {
+    const { chat, procs } = setup();
+    await chat.check();
+    await chat.send("hi");
+    procs[0].out(init());
+    procs[0].out({ type: "result", subtype: "success", is_error: true, result: text });
+    await tick();
+    assert.equal(chat.state().status, want, text);
+  }
+});
+
 test("exit before init drops the session and shows the Claude Code button", async () => {
   const { chat, procs, saved } = setup({ chatJson: JSON.stringify({ messages: [], session_id: "BAD", session_date: "2026-12-09" }) });
   await chat.check();

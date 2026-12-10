@@ -50,17 +50,17 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   const pick = useRef<HTMLInputElement>(null)
   const stopBox = useRef<HTMLDialogElement>(null)
   const sending = useRef(false) // a double Enter never sends twice
-  const back = useRef(new Date().toISOString()) // when question mode last began: any chat with Claude after it ends it (R18)
+  const [back, setBack] = useState(() => new Date().toISOString()) // when question mode last began: any chat with Claude after it ends it (R18); state so «Хариулах» re-renders
 
   const toBottom = () => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }
   const focusBox = () => requestAnimationFrame(() => { toBottom(); composer.current?.querySelector("textarea")?.focus() })
-  const ask = (id: string) => { setFocusId(id); setSkipped(false); back.current = new Date().toISOString(); focusBox() }
+  const ask = (id: string) => { setFocusId(id); setSkipped(false); setBack(new Date().toISOString()); focusBox() }
   useImperativeHandle(api, () => ({ prefill: (v) => { setText((cur) => (cur.trim() ? v + cur : v)); setSkipped(true); focusBox() }, focusQuestion: ask }), [])
 
   const qs = cards.filter((x) => x.status === "waiting" && !answered.includes(x.id)) // cards arrive in date order
   const active = qs.find((x) => x.id === focusId) ?? qs[0] ?? null
   useEffect(() => { if (active) setFocusId(active.id) }, [active?.id]) // pin it: a refresh that brings an earlier card can't switch the target under typed text
-  const to = routeSend(active, skipped, st.messages, back.current)
+  const to = routeSend(active, skipped, st.messages, back)
   const working = st.status === "working"
   const off = to === "answer" ? !canAct : !["idle", "working", "stopped"].includes(st.status)
   const ph = to === "answer" ? t.answerPh : working ? c.phBusy : c.ph
