@@ -90,6 +90,8 @@ function opts(argv) {
     if (argv[i] === "--json") o.json = true;
     else if (argv[i] === "--skipped") o.skipped = true;
     else if (argv[i] === "--clear-uploads") o.clearUploads = true;
+    else if (argv[i] === "--paid") o.paid = true;
+    else if (argv[i] === "--clear") o.clear = true;
     else if (argv[i].startsWith("--")) {
       const v = argv[++i];
       if (v === undefined || v.startsWith("--")) throw new Error(`${argv[i - 1]} needs a value`);
@@ -172,7 +174,14 @@ async function main(argv) {
     const prev = (await readState(home)).setup_steps ?? {};
     await writeState({setup_steps: {...prev, [key]: o.skipped ? "skipped" : localToday(now)}}, home);
     console.log(`${key} ${o.skipped ? "skipped" : "done"}`);
-  } else throw new Error("usage: cards.mjs new|step|set|media|list|board|move|plan-slots|check-pace|can-upload|uploaded|drop-event");
+  } else if (cmd === "progress") {
+    const file = join(home, "progress.json");
+    if (o.clear) { await unlink(file).catch(e => { if (e.code !== "ENOENT") throw e; }); return; }
+    const [card, n, total, label] = pos, [nn, tt] = [Number(n), Number(total)];
+    if (!card || !label || !Number.isInteger(nn) || !Number.isInteger(tt) || nn < 1 || nn > tt) throw new Error("usage: progress <id> <n> <total> <label> [--paid] | progress --clear");
+    await mkdir(home, {recursive: true});
+    await writeJsonAtomic(file, {card, n: nn, total: tt, label, paid: !!o.paid, at: now.toISOString()});
+  } else throw new Error("usage: cards.mjs new|step|progress|set|media|list|board|move|plan-slots|check-pace|can-upload|uploaded|drop-event");
 }
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };

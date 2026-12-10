@@ -56,6 +56,7 @@ other cards or files because of it.
 | `answer` | `text` is the answer to the card's `waiting_on`. Write it into the card's `script.md` notes, then make the card as in steps 2-6 |
 | `footage` | New clips are in `posts/<id>/raw/`. Re-make the card with them (step 3 order, now with these clips first) |
 | `make-next` | Make the next due card (step 2, the first one). Several `make-next` files count as one: make one card, then move them all |
+| `make-card` | Make `card` only (steps 3-7), even if it is not due yet |
 
 A request for a card that does not exist, or whose status does not fit (for example `posted`),
 is not done: tell the member in one line, then move the file anyway.
@@ -70,6 +71,10 @@ too) to `~/.goat-academy/requests/done/` (create the folder if missing). Never d
 
 ## Step 2: Due cards
 
+**Only this card.** When the message that started you names a card id (`/goat-make p0007`, or `goat-make` with
+an id from the GOAT студи chat), do step 1 only for requests about that card, then make that one card (steps
+3-7), then stop. Don't list or make other due cards. Plain `/goat-make` works as below.
+
 ```
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" list --status idea --due-days 7 --json
 ```
@@ -79,6 +84,14 @@ Oldest `date` first. Skip cards a request in step 1 just made. Make them one at 
 The week never stops for one question.
 
 Say in one Mongolian line what you are about to make and how many cards.
+
+## Progress
+
+While you make a card, keep the GOAT студи app's progress bar honest. Run
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/cards.mjs" progress <id> <n> <total> "<Mongolian label>"` at each real
+step (read the idea, hook, script, each slide or clip, render, saved for approval; about 4-8 steps). Add
+`--paid` while a paid AI render or an upload runs. Run `progress --clear` when the card is done, when you stop,
+or when it goes to `waiting`.
 
 ## Step 3: Footage order (video cards)
 
@@ -106,6 +119,8 @@ member's own footage, take the first option that works:
    `video.mp4`, that render was paid: finish it from what is in `posts/<id>/` (the skill's
    `output/`), copy the result to `video.mp4`, and never start a second paid render for the card.
    If nothing usable is there, fall down to option 4 and say so in the report.
+   Write the `spend.md` row right **before** you start a paid render, not after, so a stopped or crashed render
+   still counts as paid.
 4. **A carousel** from the same script. A carousel keeps TikTok only when `profile.md`
    `## Content` has exactly the line `- TikTok photo posts: yes`; otherwise TikTok is dropped.
    - If dropping TikTok would leave no platform (a TikTok-only card), do **not** call `media`.
@@ -143,7 +158,7 @@ Then go to the next card.
 - **Video:** follow `references/video-production.md`, or the editor skill named in `profile.md`
   `## Content` if there is one (give it the script, clips, brand colours; treat the card folder as
   its project folder). Used clips move from `raw/` to `raw/used/`, never deleted. A `video-ai` render
-  is logged to `~/.goat-academy/spend.md` right after (`YYYY-MM-DD · <id> · <credits> credits`).
+  was logged to `~/.goat-academy/spend.md` right before it started (step 3; `YYYY-MM-DD · <id> · <credits> credits`).
   The finished video of every video card (`video-member` and `video-ai`) is `posts/<id>/video.mp4`.
 
 ## Step 5: Quality check
