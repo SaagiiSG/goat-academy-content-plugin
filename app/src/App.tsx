@@ -62,6 +62,7 @@ export function App() {
   const sending = useRef(false) // a next-step button's send is in flight
   const full = perm === "granted"
   const canChat = full && !!desktop?.childProcess && !!desktop?.os
+  const running = chatState?.status === "working"
 
   const recheck = useCallback(async (d = desktop) => setPerm(await fullAccess(d)), [desktop])
 
@@ -104,15 +105,16 @@ export function App() {
   useEffect(() => {
     if (!canChat || chat.current) return
     const c = (chat.current = createChat(desktop, setChatState))
-    c.check().then(() => c.state().status === "idle" && c.greet()).catch((e: unknown) => say(errText(e), true))
+    c.check().then(() => ["idle", "stopped"].includes(c.state().status) && c.greet()).catch((e: unknown) => say(errText(e), true))
   }, [canChat, desktop])
 
   useEffect(() => {
-    if (full) refresh()
+    if (full) refresh() // also once when a turn starts or stops
     // Full access on: refresh the board. Not yet: the state can still be settling, so look again.
-    const id = setInterval(() => document.visibilityState === "visible" && (full ? refresh() : desktop?.fs && recheck()), 5000)
+    // While Claude works, keep refreshing with the window hidden too: the menu-bar title and the "draft ready" notification need it.
+    const id = setInterval(() => (running || document.visibilityState === "visible") && (full ? refresh() : desktop?.fs && recheck()), 5000)
     return () => clearInterval(id)
-  }, [full, refresh, recheck, desktop])
+  }, [full, refresh, recheck, desktop, running])
 
   // shortcut: one toast at a time, on the shadcn Alert (sonner alone was ~30 KB of the 150 KB budget).
   const say = (text: string, error = false) => {
@@ -135,7 +137,8 @@ export function App() {
     inflight.current.add(key)
     setBusy((b) => [...b, key])
     try {
-      say(await fn())
+      const m = await fn()
+      if (m) say(m)
       setOpenId((id) => (id === key ? null : id)) // close only if the sheet still shows this card
       return true
     } catch (e) {
@@ -157,7 +160,8 @@ export function App() {
     return setStatus(desktop, c, "idea", { note: kind }).then(() => t.queuedToast, () => t.queuedAnyway)
   }
 
-  const act = (c: Post) => (a: Action, text = "", files: File[] = []) =>
+  /** quiet: the chat panel shows its own «Хадгаллаа» line, so its answers get no toast. */
+  const act = (c: Post, quiet = false) => (a: Action, text = "", files: File[] = []) =>
     run(c.id, async () => {
       const taste = async (verdict: string) => text && (await appendTaste(desktop, c.id, verdict, text))
       switch (a) {
@@ -170,8 +174,9 @@ export function App() {
           await taste("skipped")
           return t.skippedToast
         case "change":
-        case "answer":
           return request(c, a, text)
+        case "answer":
+          return request(c, a, text).then((m) => (quiet ? "" : m))
         case "footage":
           await saveFootage(desktop, c.id, files) // throws before any write when a file is over 500 MB
           return request(c, "footage", files.map((f) => f.name).join(", "))
@@ -194,9 +199,8 @@ export function App() {
     try { localStorage.setItem(START_KEY, v) } catch { /* storage may be blocked: the choice lasts this session */ }
   }
   const cs: ChatState = chatState ?? { status: !perm || canChat ? "checking" : "unavailable", reason: "", envWarn: false, messages: [], activity: "", needsCode: null }
-  const running = cs.status === "working"
   const progress = board?.progress ?? null
-  const step: Step = nextStep(cards, { progress, running, state: board?.state ?? {}, now: new Date() })
+  const step: Step = nextStep(cards, { progress, running, state: board?.state ?? {}, now: new Date(), turnAt: cs.turnAt, endedAt: cs.endedAt })
   const trayTitle = running ? (step.progress ? `${step.progress.n}/${step.progress.total}` : "…") : ""
   // The item goes away on reload, so set it on every load. Only when already granted: never prompt from here.
   useEffect(() => {
@@ -219,7 +223,7 @@ export function App() {
   const openCode = (prompt: string) => void openClaudeCode(desktop, prompt).catch(onError)
   const chatHooks: ChatHooks = {
     activity: cs.activity, openCode,
-    // Not running (checking, signed out, no chat): Claude Code opens with the text typed in. A double press sends once.
+    // send() waits out the first check. Still unusable (signed out, unavailable, no chat): Claude Code opens with the text typed in. A double press sends once.
     send: (text) => {
       if (sending.current) return
       sending.current = true
@@ -281,7 +285,7 @@ export function App() {
           step={step}
           cards={cards}
           canAct={canAct}
-          onAct={home.onAct}
+          onAct={(c, a, text, files) => act(c, true)(a, text, files)}
           onOpen={setOpenId}
           openCode={openCode}
           send={chatHooks.send}

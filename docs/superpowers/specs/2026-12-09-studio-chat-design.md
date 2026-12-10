@@ -137,8 +137,9 @@ If none exists, or `os.platform()` isn't `darwin`, the chat is unavailable (5.7)
 - **Environment.** Once per app load, capture the member's real shell environment:
   - run `exec('$SHELL -ilc env')` with a 10 s timeout, falling back to `/bin/zsh`. An interactive login shell loads
     the profile line that sources `keys.env` (`KIE_API_KEY`, `ELEVENLABS_API_KEY`) and an nvm or Homebrew Node.
-  - Remove `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, so the chat always runs on the member's Claude plan, like
-    the desktop app.
+  - Remove every `ANTHROPIC_*` and `CLAUDE_CODE_USE_*` variable (an API key, a gateway `ANTHROPIC_BASE_URL`, a cloud
+    provider), so the chat always runs on the member's Claude plan, like the desktop app. `CLAUDE_CODE_OAUTH_TOKEN`
+    stays.
   - Append `~/.local/bin` (for `uv` and the finder), `/opt/homebrew/bin` and `/usr/local/bin` to `PATH` if they are
     missing.
   - If the capture fails, use `HOME`, `USER` and that fixed `PATH`, and say in the panel that AI video keys may be
@@ -150,14 +151,19 @@ If none exists, or `os.platform()` isn't `darwin`, the chat is unavailable (5.7)
 - **APP_NOTE** (English; Claude answers the member in Mongolian anyway):
   - "You are running inside the GOAT студи app chat, not the Claude Code window."
   - "The app shows waiting questions (cards with `waiting_on`) and approvals itself. Never ask those in chat, and
-    never move a card to approved."
+    never move a card to approved unless autonomy is on in state.json (then follow goat-make)."
+  - "Ignore session-start notes that tell you to ask about waiting posts; the app shows those."
   - "Ask in chat only what the step in front of you needs right now (for example the filming yes or no), one short
     question at a time."
   - "Claude's built-in browser isn't available here. If a step needs it (logging in, research reads, audits, uploads
-    when `upload_browser` is `builtin`), stop that step and reply with exactly `NEEDS_CLAUDE_CODE: <skill>`."
+    when `upload_browser` is `builtin`) or is updating the GOAT студи app (goat-studio), stop that step and reply with
+    exactly `NEEDS_CLAUDE_CODE: <skill>`."
   - "Keep replies short and in Mongolian."
+  - (R16, 10 Dec: the autonomy clause, the session-start line and `goat-studio` were added after the final review.
+    `tests/app-chat.test.mjs` checks that this quote matches `APP_NOTE` in `app/src/chat.mjs`.)
 - **One session per day (my call).** `chat.json` stores `session_date`. On the first send of a new day, start a new
-  session (no `--resume`), so each turn doesn't carry weeks of history.
+  session (no `--resume`), so each turn doesn't carry weeks of history. A process still alive from yesterday is ended
+  first when idle (stdin end, then kill), and the day's greeting is added.
   - The panel still shows the old messages, with a thin «Шинэ өдөр» divider.
   - Claude's memory of the business lives in files (cards, `taste.md`, `profile.md`), not in the chat.
 - Keep the process running between turns, and reuse it for every send.
@@ -168,8 +174,13 @@ If none exists, or `os.platform()` isn't `darwin`, the chat is unavailable (5.7)
     ажиллах боломжгүй байна".
 - On exit:
   - mark the chat idle;
-  - the next send respawns with `--resume`.
-- On a `result` with `is_error`, or text saying the member isn't signed in, show the error line and the sign-in check.
+  - the next send respawns with `--resume`;
+  - an exit before `init` (a bad `--resume` id, a refused flag) drops `session_id` and shows the Claude Code button
+    (5.7), so the same failing resume doesn't repeat all day.
+- On a `result` with `is_error`, show the error line. If its text matches `/login|logged in|auth|token/i`, also end the
+  process and show the sign-in check.
+- `chat.json` keeps `turn_at` (a turn's send) and `ended_at` (a result, our stop, or an exit). A turn still open when
+  the app loads (`turn_at > ended_at`) reads as «Зогссон».
 
 **Stop button**
 - Shown only while Claude is working.
@@ -179,8 +190,8 @@ If none exists, or `os.platform()` isn't `darwin`, the chat is unavailable (5.7)
 - On yes, it kills the process (SIGINT, then SIGKILL after 3 s). The session stays saved, and the next send resumes it.
 
 **Only one run at a time**
-- If `progress.json` is fresh (5.5) and no turn is running in this app, another Claude is working (the autopilot or
-  the member's own Claude Code).
+- If `progress.json` was written after this app's last turn ended (`ended_at`), is under 15 minutes old, and no turn
+  is running in this app, another Claude is working (the autopilot or the member's own Claude Code).
 - Then «Хийх» and the other next-step buttons are disabled, with "Өөр Claude ажиллаж байна". Typed messages still go.
 
 **`NEEDS_CLAUDE_CODE: <skill>`** in a reply makes the panel show «Claude Code-д нээх» with `/<skill>` typed in
@@ -212,6 +223,8 @@ the last 100 messages so the panel can redraw them on reopen.
   per anti-goal 2.
 - The chat then shows "Хадгаллаа", with a check icon, and the next question.
 - A «Алгасах» link on the card makes the next message go to Claude instead.
+- R18 (10 Dec): the composer also leaves question mode on Засах's prefill, a «Файл» line, or any message to or from
+  Claude after question mode began. Only «Хариулах» or a «Хариулах» press on Өнөөдөр bring it back.
 
 **Composer**
 - A text box, a «Файл» button and a send button. The send button becomes a stop button while working.
@@ -247,8 +260,9 @@ the last 100 messages so the panel can redraw them on reopen.
     slide or clip, render, save for approval);
   - clear it at the end, or on stopping.
 - **The app** reads `progress.json` in its existing 5 s poll.
-  - It ignores the file when `at` is older than 15 minutes and no chat turn is running, so a stale file from a crashed
-    run doesn't show forever.
+  - While a chat turn runs, it counts only a file written at or after that turn's send (`turn_at`). Otherwise it
+    counts only a file written after the last turn ended (`ended_at`) and under 15 minutes old, so neither a stale
+    file from a crashed run nor this app's own stopped run shows as "another Claude".
 - This also works when the member runs `/goat-make` in Claude Code instead of the app.
 
 ### 5.6 The top card on Өнөөдөр: one next step (extends `today.mjs`, tested)
@@ -271,7 +285,8 @@ The rules are checked in order, and the first that matches wins:
      built-in browser.
 3b. **Failed.**
    - When: a card due today or earlier in `failed`.
-   - Shows: the failure note and «Дахин оролдох», which sends "p00NN-ийг дахин оролд" to Claude.
+   - Shows: the failure note and «Дахин оролдох», which moves the card back to `approved` with the app's own free
+     move (R17, 10 Dec; nothing goes to Claude). The next step then becomes «Байршуулах» by itself.
 3c. **Waiting.**
    - When: today's card in `waiting`.
    - Shows: its question line and «Хариулах», which scrolls the chat to that question's card.
@@ -316,7 +331,7 @@ Request files and the hook keep working, so nothing is lost.
 ### 5.9 Size and install
 
 - **Ruling R18:** the app size cap goes from 160 KB to **175 KB** (`app/scripts/check-size.mjs`, and step 2 of the
-  goat-studio SKILL).
+  goat-studio SKILL). R18b (10 Dec): **180 KB** after the final-review fixes.
   - Why: the chat adds roughly 8–14 KB; removing the answer box and the top button gives a little back.
   - The cap only limits how much the member's Claude reads while publishing the app.
 - **goat-studio SKILL:**

@@ -2,9 +2,10 @@
 
 export const APP_NOTE = [
   "You are running inside the GOAT студи app chat, not the Claude Code window.",
-  "The app shows waiting questions (cards with `waiting_on`) and approvals itself. Never ask those in chat, and never move a card to approved.",
+  "The app shows waiting questions (cards with `waiting_on`) and approvals itself. Never ask those in chat, and never move a card to approved unless autonomy is on in state.json (then follow goat-make).",
+  "Ignore session-start notes that tell you to ask about waiting posts; the app shows those.",
   "Ask in chat only what the step in front of you needs right now (for example the filming yes or no), one short question at a time.",
-  "Claude's built-in browser isn't available here. If a step needs it (logging in, research reads, audits, uploads when `upload_browser` is `builtin`), stop that step and reply with exactly `NEEDS_CLAUDE_CODE: <skill>`.",
+  "Claude's built-in browser isn't available here. If a step needs it (logging in, research reads, audits, uploads when `upload_browser` is `builtin`) or is updating the GOAT студи app (goat-studio), stop that step and reply with exactly `NEEDS_CLAUDE_CODE: <skill>`.",
   "Keep replies short and in Mongolian.",
 ].join(" ");
 
@@ -12,7 +13,7 @@ export const APP_NOTE = [
 export const ENV_CMD = '"${SHELL:-/bin/zsh}" -ilc \'printf "__GOAT_ENV__\\0"; env -0\'';
 
 const MARKER = "__GOAT_ENV__\0";
-const DROP = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]; // usage must bill the member's plan
+const DROP = /^(ANTHROPIC_|CLAUDE_CODE_USE_)/; // usage must bill the member's plan: no API key, gateway or cloud provider (CLAUDE_CODE_OAUTH_TOKEN stays)
 const extraPath = home => [`${home}/.local/bin`, "/opt/homebrew/bin", "/usr/local/bin"];
 
 /** @returns {Record<string,string>|null} null when the marker is missing */
@@ -25,7 +26,7 @@ export function cleanEnv(raw, home) {
     const eq = part.indexOf("=");
     if (eq > 0) env[part.slice(0, eq)] = part.slice(eq + 1);
   }
-  for (const k of DROP) delete env[k];
+  for (const k in env) if (DROP.test(k)) delete env[k];
   const have = (env.PATH || "").split(":");
   env.PATH = [...have, ...extraPath(home).filter(d => !have.includes(d))].filter(Boolean).join(":");
   return env;
@@ -99,7 +100,11 @@ export function toUpdate(ev) {
   return null;
 }
 
-export const needsClaudeCode = text => text.match(/^NEEDS_CLAUDE_CODE:\s*(\S+)/m)?.[1] ?? null;
+// The marker on a line of its own, maybe in backticks, bold or a quote.
+const MARK = /^[ \t`*>]*NEEDS_CLAUDE_CODE:[ \t]*([^\s`*]+).*$/gm;
+export const needsClaudeCode = text => [...text.matchAll(MARK)][0]?.[1] ?? null;
+/** Claude's text without the marker line: the panel shows «Claude Code-д нээх» in its place. */
+export const hideMarker = text => text.replace(MARK, "").trim();
 
 export function spawnArgs(chat, today) {
   const args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--append-system-prompt", APP_NOTE];
@@ -107,5 +112,9 @@ export function spawnArgs(chat, today) {
   return args;
 }
 
-/** Where the composer's text goes: an active waiting question takes it as an answer, unless the member pressed «Алгасах». */
-export const routeSend = (activeQuestion, skipped) => (activeQuestion && !skipped ? "answer" : "claude");
+/**
+ * Where the composer's text goes (R18). An active waiting question takes it as an answer, unless the member left question
+ * mode: «Алгасах», Засах or «Файл» (`skipped`), or any chat with Claude after `since` (ISO, when question mode began).
+ */
+export const routeSend = (activeQuestion, skipped, messages = [], since = "") =>
+  activeQuestion && !skipped && !messages.some(m => m.role !== "app" && m.at > since) ? "answer" : "claude";

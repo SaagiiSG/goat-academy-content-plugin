@@ -52,6 +52,7 @@ export function TodayView({ plan, cards, state, pending, canAct, busy, onOpen, o
   const big = kind === "done" ? until || x.none : c ? s(c.hook_a) || t.noHook : "" // done: the countdown, as in «Дараагийн пост»
   const m = kind === "done" ? null : c // the meta line belongs to the hook, not the countdown
   const go = kind === "draft" ? () => onAct(c!, "approve")
+    : kind === "failed" ? () => onAct(c!, "retry") // R17: the app's own free move; the next step becomes «Байршуулах»
     : kind === "waiting" ? () => chat.focusQuestion(c!.id)
     : send ? () => chat.send(send)
     : code ? () => chat.openCode(code)

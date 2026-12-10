@@ -35,9 +35,14 @@ export function pace(state, now = new Date()) {
   };
 }
 
-/** The progress note while a run is live or under 15 minutes old; older notes are stale and read as null. */
-export const freshProgress = (progress, running, now = new Date()) =>
-  progress && (running || now - new Date(progress.at) < 15 * 6e4) ? progress : null;
+/**
+ * The progress note that counts, else null. While our turn runs: written at or after its send (`turnAt`), whatever its age.
+ * Idle: written after our last turn ended (`endedAt`: so another Claude wrote it) and under 15 minutes old. Times are ISO.
+ */
+export function freshProgress(progress, running, now = new Date(), turnAt = "", endedAt = "") {
+  const at = new Date(progress?.at);
+  return progress && (running ? at >= new Date(turnAt || 0) : at > new Date(endedAt || 0) && now - at < 15 * 6e4) ? progress : null;
+}
 
 const addDays = (d, n) => ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); // hooks/session_start.mjs has the same helper; today.mjs must not import hooks/
 
@@ -45,12 +50,12 @@ const addDays = (d, n) => ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate(
  * The one thing to do next, in spec 5.6 order. Cards arrive sorted by date. `send` is stdin text for the primary button,
  * `code` a prompt for Claude Code; either may be "". Only ISO-dated cards take part in date rules ("soon" never matches).
  */
-export function nextStep(cards, { progress, running, state, now = new Date() }) {
+export function nextStep(cards, { progress, running, state, now = new Date(), turnAt, endedAt }) {
   const today = ymd(now), soon = addDays(now, 10), in3 = addDays(now, 3);
   const dated = c => /^\d{4}-\d{2}-\d{2}$/.test(c.date ?? "");
   const step = (kind, card = null, o = {}) => ({ kind, card, progress: null, locked: false, send: "", code: "", ...o });
 
-  const fresh = freshProgress(progress, running, now);
+  const fresh = freshProgress(progress, running, now, turnAt, endedAt);
   if (fresh || running)
     return step("working", cards.find(c => c.id === fresh?.card) ?? null, { progress: fresh, locked: !running });
 
@@ -64,7 +69,7 @@ export function nextStep(cards, { progress, running, state, now = new Date() }) 
     : step("upload", up, { code: "/goat-schedule" });
 
   const failed = cards.find(c => c.status === "failed" && dated(c) && c.date <= today);
-  if (failed) return step("failed", failed, { send: `${failed.id}-ийг дахин оролд` });
+  if (failed) return step("failed", failed); // R17: «Дахин оролдох» is the app's own failed → approved move
 
   const waiting = cards.find(c => c.status === "waiting" && c.date === today);
   if (waiting) return step("waiting", waiting);

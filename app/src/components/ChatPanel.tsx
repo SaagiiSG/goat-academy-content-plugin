@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react"
 import { ArrowUp, Check, Paperclip, Square } from "lucide-react"
-import { routeSend } from "../chat.mjs"
+import { hideMarker, routeSend } from "../chat.mjs"
 import { ymd } from "../weeks.mjs"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -43,29 +43,30 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   const [saved, setSaved] = useState<Msg[]>([]) // answers saved this session: shown here, never written to chat.json
   const [answered, setAnswered] = useState<string[]>([])
   const [focusId, setFocusId] = useState("")
-  const [skipped, setSkipped] = useState(false) // «Алгасах»: sends go to Claude until «Хариулах» or focusQuestion
+  const [skipped, setSkipped] = useState(false) // R18: «Алгасах», Засах or «Файл» send to Claude until «Хариулах» or focusQuestion
   const [signing, setSigning] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLDivElement>(null) // the shadcn Textarea takes no ref on React 18
   const pick = useRef<HTMLInputElement>(null)
   const stopBox = useRef<HTMLDialogElement>(null)
   const sending = useRef(false) // a double Enter never sends twice
+  const back = useRef(new Date().toISOString()) // when question mode last began: any chat with Claude after it ends it (R18)
 
   const toBottom = () => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }
   const focusBox = () => requestAnimationFrame(() => { toBottom(); composer.current?.querySelector("textarea")?.focus() })
-  const ask = (id: string) => { setFocusId(id); setSkipped(false); focusBox() }
-  useImperativeHandle(api, () => ({ prefill: (v) => { setText((cur) => (cur.trim() ? v + cur : v)); focusBox() }, focusQuestion: ask }), [])
+  const ask = (id: string) => { setFocusId(id); setSkipped(false); back.current = new Date().toISOString(); focusBox() }
+  useImperativeHandle(api, () => ({ prefill: (v) => { setText((cur) => (cur.trim() ? v + cur : v)); setSkipped(true); focusBox() }, focusQuestion: ask }), [])
 
   const qs = cards.filter((x) => x.status === "waiting" && !answered.includes(x.id)) // cards arrive in date order
   const active = qs.find((x) => x.id === focusId) ?? qs[0] ?? null
   useEffect(() => { if (active) setFocusId(active.id) }, [active?.id]) // pin it: a refresh that brings an earlier card can't switch the target under typed text
-  const to = routeSend(active, skipped)
+  const to = routeSend(active, skipped, st.messages, back.current)
   const working = st.status === "working"
   const off = to === "answer" ? !canAct : !["idle", "working", "stopped"].includes(st.status)
   const ph = to === "answer" ? t.answerPh : working ? c.phBusy : c.ph
   const msgs: Msg[] = saved.length ? [...st.messages, ...saved].sort((a, b) => s(a.at).localeCompare(s(b.at))) : st.messages
   const lastNext = msgs.map((m) => m.kind).lastIndexOf("next")
-  useEffect(toBottom, [msgs.length, st.activity, active?.id, skipped, st.status, st.needsCode]) // sticks to the bottom
+  useEffect(toBottom, [msgs.length, st.activity, active?.id, to, st.status, st.needsCode]) // sticks to the bottom
   useEffect(() => {
     const d = stopBox.current
     if (askStop && !d?.open) d?.showModal()
@@ -93,9 +94,11 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   }
 
   const n = step.card
+  const file = n?.status === "idea" || n?.status === "waiting" ? n : null // «Файл» never sends a draft or approved post back to idea
   const go = step.send ? () => send(step.send)
     : step.code ? () => openCode(step.code)
     : n && step.kind === "draft" ? () => onOpen(n.id)
+    : n && step.kind === "failed" ? () => onAct(n, "retry")
     : n && step.kind === "waiting" ? () => ask(n.id)
     : null
   const next = (
@@ -124,19 +127,19 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
         {msgs.map((m, i) => (
           <Fragment key={i}>
             {i > 0 && day(m.at) !== day(msgs[i - 1].at) && <p className={cn(MUTED, "border-t pt-3 text-center")}>{c.newDay}</p>}
-            {m.role === "claude" ? <p className="whitespace-pre-wrap">{s(m.text)}</p>
+            {m.role === "claude" ? <p className="whitespace-pre-wrap empty:hidden">{hideMarker(s(m.text))}</p>
               : m.role === "app" ? i === lastNext && next
               : <p className="max-w-[92%] self-end rounded-xl bg-accent px-3 py-1 whitespace-pre-wrap">{s(m.text)}</p>}
             {m.role === "saved" && <p className={cn(MUTED, "flex items-center gap-1 self-end")}><Check className="size-3.5" />{c.saved}</p>}
           </Fragment>
         ))}
-        {active && skipped && (
+        {active && to === "claude" && (
           <p className={cn(MUTED, "flex items-center")}>
             {t.next.question} {qs.indexOf(active) + 1} / {qs.length}
             <Button variant="link" size="xs" className="ml-auto" onClick={() => ask(active.id)}>{t.next.answer}</Button>
           </p>
         )}
-        {active && !skipped && (
+        {active && to === "answer" && (
           <Card size="sm" className="gap-1.5 px-3">
             <p className={cn(MUTED, "flex items-center")}>
               {t.next.question} {qs.indexOf(active) + 1} / {qs.length} · {dayLabel(active.date)}
@@ -150,10 +153,11 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
         {st.needsCode && <Button variant="outline" size="sm" className="self-start" onClick={() => openCode("/" + st.needsCode!.replace(/^\//, ""))}>{c.openCode}</Button>}
         {(st.status === "unavailable" || st.status === "signedOut") && (
           <div className="flex flex-col items-start gap-2">
-            <p className="text-muted-foreground">{st.status === "signedOut" ? c.signedOut : c[st.reason || "noAuto"]}</p>
+            {/* no reason: full access isn't granted yet (every update resets it), so point at «Эрх өгөх» */}
+            <p className="text-muted-foreground">{st.status === "signedOut" ? c.signedOut : c[st.reason] ?? t.readOnly}</p>
             {st.status === "signedOut"
               ? <Button size="sm" disabled={signing} onClick={() => { setSigning(true); chat?.signIn().catch(onError).finally(() => setSigning(false)) }}>{c.signIn}</Button>
-              : <Button size="sm" disabled={!canAct} onClick={() => openCode("/goat-make")}>{c.openCode}</Button>}
+              : canAct && <Button size="sm" onClick={() => openCode("/goat-make")}>{c.openCode}</Button>}
           </div>
         )}
       </div>
@@ -169,7 +173,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
           className="max-h-40 bg-card"
         />
         <div className="flex items-center">
-          <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={!n || !canAct} onClick={() => pick.current?.click()}><Paperclip />{c.file}</Button>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={!file || !canAct} onClick={() => pick.current?.click()}><Paperclip />{c.file}</Button>
           <input
             ref={pick}
             type="file"
@@ -178,7 +182,10 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
             onChange={async (e) => {
               const f = [...(e.target.files ?? [])]
               e.target.value = ""
-              if (n && f.length && (await onAct(n, "footage", "", f))) setText((cur) => `(${n.id}-д ${f.length} файл нэмсэн) ${cur}`)
+              if (file && f.length && (await onAct(file, "footage", "", f))) {
+                setText((cur) => `(${file.id}-д ${f.length} файл нэмсэн) ${cur}`)
+                setSkipped(true) // the line is for Claude
+              }
             }}
           />
           {working

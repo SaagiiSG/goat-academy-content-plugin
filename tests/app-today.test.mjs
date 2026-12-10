@@ -63,6 +63,16 @@ test("freshProgress: kept while running or under 15 minutes, else null", () => {
   assert.equal(freshProgress(null, true, NOW), null);
 });
 
+test("freshProgress: our turn counts only its own writes; idle counts only writes after our turn ended", () => {
+  // running: written at or after this turn's send
+  assert.equal(freshProgress(prog(5), true, NOW, ago(5)).card, "p2");
+  assert.equal(freshProgress(prog(6), true, NOW, ago(5)), null); // a leftover from an earlier run
+  // idle: after our stop, crash or close, our own last write is not "another Claude"
+  assert.equal(freshProgress(prog(3), false, NOW, ago(10), ago(2)), null);
+  assert.equal(freshProgress(prog(1), false, NOW, ago(10), ago(2)).card, "p2"); // written after we ended: someone else
+  assert.equal(freshProgress(prog(16), false, NOW, ago(30), ago(20)), null); // still stale after 15 minutes
+});
+
 test("nextStep working: fresh progress or running, names the card, locked only when someone else works", () => {
   const cs = [card("p1", "draft", "2026-12-09"), card("p2", "idea", "2026-12-09")];
   const a = nextStep(cs, ctx({ progress: prog(1) }));
@@ -76,6 +86,16 @@ test("working beats draft; stale progress is ignored", () => {
   const cs = [card("p1", "draft", "2026-12-09")];
   assert.equal(nextStep(cs, ctx({ progress: prog(1) })).kind, "working");
   assert.equal(nextStep(cs, ctx({ progress: prog(16) })).kind, "draft");
+});
+
+test("after the app's own stop the top card isn't locked; a new turn ignores a leftover file", () => {
+  const cs = [card("p1", "draft", "2026-12-09"), card("p2", "idea", "2026-12-09")];
+  const stopped = nextStep(cs, ctx({ progress: prog(3), turnAt: ago(10), endedAt: ago(2) }));
+  assert.deepEqual([stopped.kind, stopped.locked], ["draft", false]);
+  const other = nextStep(cs, ctx({ progress: prog(1), turnAt: ago(10), endedAt: ago(2) }));
+  assert.deepEqual([other.kind, other.locked], ["working", true]);
+  const fresh = nextStep(cs, ctx({ progress: prog(3), running: true, turnAt: ago(1) }));
+  assert.deepEqual([fresh.kind, fresh.card, fresh.progress, fresh.locked], ["working", null, null, false]);
 });
 
 test("draft: the oldest draft", () => {
@@ -95,7 +115,7 @@ test("upload: builtin opens Claude Code, helper sends a line; same filter as the
 
 test("failed: oldest failed dated today or earlier; a future one waits", () => {
   const s = nextStep([card("f1", "failed", "2026-12-08"), card("f2", "failed", "2026-12-09")], ctx());
-  assert.deepEqual([s.kind, s.card.id, s.send], ["failed", "f1", "f1-ийг дахин оролд"]);
+  assert.deepEqual([s.kind, s.card.id, s.send, s.code], ["failed", "f1", "", ""]); // R17: «Дахин оролдох» is the app's own free move
   assert.notEqual(nextStep([card("f3", "failed", "2026-12-10")], ctx()).kind, "failed");
 });
 

@@ -30,6 +30,8 @@ export type ChatState = {
   messages: { role: "me" | "claude" | "app"; text: string; at: string; kind?: "next" }[]
   activity: string
   needsCode: string | null
+  turnAt?: string // chat.json turn_at: when our current or last turn was sent (ISO)
+  endedAt?: string // chat.json ended_at: when it ended (a result, our stop or an exit)
 }
 
 /** What the views use to reach the chat panel. */

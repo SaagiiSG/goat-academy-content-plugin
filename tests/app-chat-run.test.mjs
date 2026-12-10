@@ -25,7 +25,7 @@ function setup({ chatJson, auth = '{"loggedIn":true}', platform = "darwin", gate
     const on = ev => (name, fn) => ((h[ev + name] ||= []).push(fn));
     const p = { cmd, args, opts, written: [], kills: [], h,
       stdout: { on: on("out") }, stderr: { on: on("err") },
-      stdin: { write: async d => { p.written.push(d); }, end: async () => {} },
+      stdin: { write: async d => { p.written.push(d); }, end: async () => { p.ended = true; } },
       on: on(""), kill: async s => { p.kills.push(s); },
       out: ev => (h.outdata || []).forEach(f => f(JSON.stringify(ev) + "\n")),
       fire: (name, ...a) => (h[name] || []).forEach(f => f(...a)) };
@@ -42,7 +42,7 @@ function setup({ chatJson, auth = '{"loggedIn":true}', platform = "darwin", gate
   const desktop = { fs, childProcess: { exec, spawn }, os: { platform: async () => platform, homedir: async () => "/h", username: async () => "u" } };
   let t = date;
   const chat = createChat(desktop, () => {}, () => t, async () => {});
-  return { chat, files, procs, execs, advance: () => { t = new Date(t.getTime() + 86400000); }, saved: () => JSON.parse(files.get("~/.goat-academy/chat.json")) };
+  return { chat, files, procs, execs, advance: (ms = 86400000) => { t = new Date(t.getTime() + ms); }, saved: () => JSON.parse(files.get("~/.goat-academy/chat.json")) };
 }
 
 test("two sends before init spawn once", async () => {
@@ -158,21 +158,149 @@ test("noAuto: later lines in the same chunk are ignored", async () => {
   assert.equal(chat.state().messages.some(m => m.role === "claude"), false);
 });
 
-test("send during a slow check is refused, then works with the cleaned env", async () => {
+test("send during a slow check waits for it, then goes with the cleaned env", async () => {
   let open;
   const gate = new Promise(r => (open = r));
   const { chat, procs } = setup({ gate });
   const checking = chat.check();
   await tick(); await tick();
-  assert.equal(await chat.send("early"), false);
+  const early = chat.send("early"); // «Хийх» in the first seconds: no Claude Code window
+  await tick(); await tick();
   assert.equal(chat.state().messages.length, 0);
   assert.equal(procs.length, 0);
   open();
   await checking;
-  assert.equal(chat.state().status, "idle");
-  assert.equal(await chat.send("ok"), true);
+  assert.equal(await early, true);
+  assert.equal(procs.length, 1);
+  assert.equal(JSON.parse(procs[0].written[0]).message.content, "early");
   assert.equal(procs[0].opts.env.MARK, "1");
   assert.equal("ANTHROPIC_API_KEY" in procs[0].opts.env, false);
+});
+
+test("send during a check that ends signed out is refused", async () => {
+  let open;
+  const gate = new Promise(r => (open = r));
+  const { chat, procs } = setup({ gate, auth: '{"loggedIn":false}' });
+  const checking = chat.check();
+  const early = chat.send("early");
+  open();
+  await checking;
+  assert.equal(await early, false);
+  assert.equal(procs.length, 0);
+});
+
+test("turn_at and ended_at: a send opens a turn, a result, our stop or an exit closes it", async () => {
+  const { chat, procs, saved, advance } = setup();
+  await chat.check();
+  await chat.send("hi");
+  await tick();
+  const t0 = new Date(2026, 11, 9, 10).toISOString();
+  assert.equal(saved().turn_at, t0);
+  assert.equal(chat.state().turnAt, t0);
+  advance(60000);
+  await chat.send("mid-turn"); // a message typed mid-turn doesn't move the turn's start
+  await tick();
+  assert.equal(saved().turn_at, t0);
+  procs[0].out(init()); procs[0].out(done);
+  await tick();
+  const t1 = new Date(2026, 11, 9, 10, 1).toISOString();
+  assert.equal(saved().ended_at, t1);
+  assert.equal(chat.state().endedAt, t1);
+  advance(60000);
+  await chat.send("again");
+  advance(60000);
+  await chat.stop();
+  await tick();
+  assert.equal(saved().ended_at, new Date(2026, 11, 9, 10, 3).toISOString());
+  advance(60000);
+  await chat.send("x");
+  procs[1].out(init());
+  advance(60000);
+  procs[1].fire("exit", 1, null);
+  await tick();
+  assert.equal(saved().ended_at, new Date(2026, 11, 9, 10, 5).toISOString());
+});
+
+test("a turn still open when the app closed reads as stopped on the next load", async () => {
+  const msg = { role: "me", text: "/goat-make p0003", at: "2026-12-09T15:00:00.000Z" };
+  const open = JSON.stringify({ messages: [msg], session_id: "S1", session_date: "2026-12-09", turn_at: "2026-12-09T15:00:00.000Z", ended_at: "2026-12-09T14:00:00.000Z" });
+  const { chat, saved } = setup({ chatJson: open });
+  await chat.check();
+  await tick();
+  assert.equal(chat.state().status, "stopped");
+  assert.ok(saved().ended_at > saved().turn_at); // closed now, so its leftover progress isn't "another Claude"
+  assert.deepEqual(saved().messages, [msg]); // the history survives
+  const closed = setup({ chatJson: JSON.stringify({ messages: [], turn_at: "2026-12-09T15:00:00.000Z", ended_at: "2026-12-09T15:01:00.000Z" }) });
+  await closed.chat.check();
+  assert.equal(closed.chat.state().status, "idle");
+});
+
+test("an auth error result shows the sign-in check and ends the process", async () => {
+  const { chat, procs } = setup();
+  await chat.check();
+  await chat.send("hi");
+  procs[0].out(init());
+  procs[0].out({ type: "result", subtype: "success", is_error: true, result: "Invalid API key · Please run /login" });
+  await tick();
+  assert.equal(chat.state().status, "signedOut");
+  assert.equal(chat.state().messages.at(-1).text, "Invalid API key · Please run /login");
+  assert.ok(procs[0].kills.length > 0); // the next send after signing in starts fresh credentials
+  const other = setup();
+  await other.chat.check();
+  await other.chat.send("hi");
+  other.procs[0].out(init());
+  other.procs[0].out({ type: "result", subtype: "error_during_execution", is_error: true, result: "Overloaded" });
+  await tick();
+  assert.equal(other.chat.state().status, "idle");
+});
+
+test("exit before init drops the session and shows the Claude Code button", async () => {
+  const { chat, procs, saved } = setup({ chatJson: JSON.stringify({ messages: [], session_id: "BAD", session_date: "2026-12-09" }) });
+  await chat.check();
+  await chat.send("hi");
+  assert.equal(procs[0].args[procs[0].args.indexOf("--resume") + 1], "BAD");
+  procs[0].fire("exit", 1, null);
+  await tick();
+  assert.equal(chat.state().status, "unavailable");
+  assert.equal(chat.state().reason, "spawnFail");
+  assert.equal("session_id" in saved(), false);
+  await chat.check(); // the next load spawns without the bad id
+  await chat.send("x");
+  assert.equal(procs[1].args.includes("--resume"), false);
+});
+
+test("a new day ends the long-lived process and starts a fresh session, with the day's greeting", async () => {
+  const { chat, procs, advance } = setup();
+  await chat.check();
+  chat.greet();
+  await chat.send("hi");
+  procs[0].out(init()); procs[0].out(done);
+  await tick();
+  await chat.send("same day");
+  assert.equal(procs.length, 1); // same day: the same process
+  procs[0].out(done);
+  await tick();
+  advance();
+  await chat.send("new day");
+  await tick();
+  assert.equal(procs.length, 2);
+  assert.equal(procs[1].args.includes("--resume"), false);
+  assert.equal(procs[0].ended, true); // stdin closed first
+  assert.deepEqual(procs[0].kills, ["SIGKILL"]); // still alive after the wait
+  assert.equal(JSON.parse(procs[1].written[0]).message.content, "new day");
+  assert.deepEqual(chat.state().messages.slice(-2).map(m => m.kind ?? m.text), ["next", "new day"]); // the new day's greeting, then the message
+});
+
+test("stop after the turn already ended does nothing", async () => {
+  const { chat, procs } = setup();
+  await chat.check();
+  await chat.send("hi");
+  procs[0].out(init()); procs[0].out(done);
+  await tick();
+  await chat.stop(); // the tray's «Зогсоох» confirmed after the result came in
+  await tick();
+  assert.deepEqual(procs[0].kills, []);
+  assert.equal(chat.state().status, "idle");
 });
 
 test("auth status with a non-zero exit code still parses", async () => {
