@@ -1,5 +1,6 @@
 // Өнөөдөр view logic: which card leads, when the next post goes out, today's pace. Plain JS so node --test can import it.
 import { canUpload, MAX_UPLOADS_PER_DAY } from "../../scripts/lib/pace.mjs";
+import { ymd } from "./weeks.mjs";
 
 /** The hero's cards: waiting and failed (they need the member), else the next draft to approve, else none. Cards arrive sorted by date (loadBoard). */
 export function heroCards(cards) {
@@ -38,4 +39,46 @@ export function pace(state, now = new Date()) {
     reason: checks.find(x => !x.ok)?.reason ?? "",
     read: Object.entries(st.read_cooldown_until ?? {}).filter(([, v]) => new Date(v) > now),
   };
+}
+
+/** The progress note while a run is live or under 15 minutes old; older notes are stale and read as null. */
+export const freshProgress = (progress, running, now = new Date()) =>
+  progress && (running || now - new Date(progress.at) < 15 * 6e4) ? progress : null;
+
+const addDays = (d, n) => ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); // hooks/session_start.mjs has the same helper; today.mjs must not import hooks/
+
+/**
+ * The one thing to do next, in spec 5.6 order. Cards arrive sorted by date. `send` is stdin text for the primary button,
+ * `code` a prompt for Claude Code; either may be "". Only ISO-dated cards take part in date rules ("soon" never matches).
+ */
+export function nextStep(cards, { progress, running, state, now = new Date() }) {
+  const today = ymd(now), soon = addDays(now, 10), in3 = addDays(now, 3);
+  const dated = c => /^\d{4}-\d{2}-\d{2}$/.test(c.date ?? "");
+  const step = (kind, card = null, o = {}) => ({ kind, card, progress: null, locked: false, send: "", code: "", ...o });
+
+  const fresh = freshProgress(progress, running, now);
+  if (fresh || running)
+    return step("working", cards.find(c => c.id === fresh?.card) ?? null, { progress: fresh, locked: !running });
+
+  const draft = cards.find(c => c.status === "draft");
+  if (draft) return step("draft", draft);
+
+  const up = cards.find(c => c.status === "approved" && c.date <= soon && // same filter as the session hook's upload nudge
+    Object.entries(c.uploaded ?? {}).some(([e, v]) => v === null && canUpload(state, e, now).ok));
+  if (up) return state?.upload_browser === "helper"
+    ? step("upload", up, { send: `${up.id}-ийг байршуул (goat-schedule)` })
+    : step("upload", up, { code: "/goat-schedule" });
+
+  const failed = cards.find(c => c.status === "failed" && dated(c) && c.date <= today);
+  if (failed) return step("failed", failed, { send: `${failed.id}-ийг дахин оролд` });
+
+  const waiting = cards.find(c => c.status === "waiting" && c.date === today);
+  if (waiting) return step("waiting", waiting);
+
+  const ideas = cards.filter(c => c.status === "idea" && dated(c));
+  const make = ideas.find(c => c.date <= today) ?? ideas.find(c => c.date <= in3);
+  if (make) return step("make", make, { send: `/goat-make ${make.id}` });
+
+  const next = ideas.find(c => c.date > today) ?? null;
+  return step("done", next, { send: next ? `/goat-make ${next.id}` : "" });
 }

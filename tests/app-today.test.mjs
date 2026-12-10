@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { heroCards, left, nextPost, pace, stepsDone } from "../app/src/today.mjs";
+import { freshProgress, heroCards, left, nextPost, nextStep, pace, stepsDone } from "../app/src/today.mjs";
 
 const T = { meta: "12:30", tiktok: "20:00" };
 const cards = [ // sorted by date, as loadBoard hands them over
@@ -52,4 +52,75 @@ test("pace reads upload_log and cooldowns, and survives a state without them", (
   assert.deepEqual([cool.ok, cool.used, cool.read], [false, 0, []]); // one platform cooling blocks; a past reading pause is gone
   assert.match(cool.reason, /meta 48/);
   assert.equal(pace(null, now).ok, true);
+});
+
+// ---- nextStep: one step, spec 5.6 order. Today is 2026-12-09 (Wed), 10:00 local.
+const NOW = new Date(2026, 11, 9, 10, 0);
+const ago = min => new Date(NOW - min * 6e4).toISOString();
+const prog = min => ({ card: "p2", n: 2, total: 5, label: "x", paid: false, at: ago(min) });
+const up = { meta: null, tiktok: null };
+const ctx = (o = {}) => ({ progress: null, running: false, state: {}, now: NOW, ...o });
+const card = (id, status, date, extra = {}) => ({ id, status, date, times: T, ...extra });
+
+test("freshProgress: kept while running or under 15 minutes, else null", () => {
+  assert.equal(freshProgress(prog(1), false, NOW).card, "p2");
+  assert.equal(freshProgress(prog(16), false, NOW), null);
+  assert.equal(freshProgress(prog(16), true, NOW).card, "p2");
+  assert.equal(freshProgress(null, true, NOW), null);
+});
+
+test("nextStep working: fresh progress or running, names the card, locked only when someone else works", () => {
+  const cs = [card("p1", "draft", "2026-12-09"), card("p2", "idea", "2026-12-09")];
+  const a = nextStep(cs, ctx({ progress: prog(1) }));
+  assert.deepEqual([a.kind, a.card.id, a.locked, a.send, a.code], ["working", "p2", true, "", ""]);
+  assert.equal(nextStep(cs, ctx({ progress: prog(1), running: true })).locked, false);
+  const b = nextStep(cs, ctx({ running: true }));
+  assert.deepEqual([b.kind, b.card, b.locked], ["working", null, false]);
+});
+
+test("working beats draft; stale progress is ignored", () => {
+  const cs = [card("p1", "draft", "2026-12-09")];
+  assert.equal(nextStep(cs, ctx({ progress: prog(1) })).kind, "working");
+  assert.equal(nextStep(cs, ctx({ progress: prog(16) })).kind, "draft");
+});
+
+test("draft: the oldest draft", () => {
+  const s = nextStep([card("a", "idea", "2026-12-09"), card("d1", "draft", "2026-12-10"), card("d2", "draft", "2026-12-11")], ctx());
+  assert.deepEqual([s.kind, s.card.id, s.send, s.code], ["draft", "d1", "", ""]);
+});
+
+test("upload: builtin opens Claude Code, helper sends a line; same filter as the session hook", () => {
+  const cs = [card("far", "approved", "2026-12-30", { uploaded: up }), card("done", "approved", "2026-12-09", { uploaded: { meta: "x", tiktok: "y" } }),
+    card("p5", "approved", "2026-12-12", { uploaded: up }), card("sch", "scheduled", "2026-12-09", { uploaded: up })];
+  const s = nextStep(cs, ctx());
+  assert.deepEqual([s.kind, s.card.id, s.send, s.code], ["upload", "p5", "", "/goat-schedule"]);
+  const h = nextStep(cs, ctx({ state: { upload_browser: "helper" } }));
+  assert.deepEqual([h.send, h.code], ["p5-ийг байршуул (goat-schedule)", ""]);
+  assert.equal(nextStep([cs[0]], ctx()).kind, "done"); // 21 days out: not yet
+});
+
+test("failed: oldest failed dated today or earlier; a future one waits", () => {
+  const s = nextStep([card("f1", "failed", "2026-12-08"), card("f2", "failed", "2026-12-09")], ctx());
+  assert.deepEqual([s.kind, s.card.id, s.send], ["failed", "f1", "f1-ийг дахин оролд"]);
+  assert.notEqual(nextStep([card("f3", "failed", "2026-12-10")], ctx()).kind, "failed");
+});
+
+test("waiting: today's waiting card, no send", () => {
+  const s = nextStep([card("w0", "waiting", "2026-12-08"), card("w1", "waiting", "2026-12-09")], ctx());
+  assert.deepEqual([s.kind, s.card.id, s.send, s.code], ["waiting", "w1", "", ""]);
+});
+
+test("make picks today's idea, then within 3 days, else done", () => {
+  const late = card("p0006", "idea", "2026-12-08"), today = card("p0007", "idea", "2026-12-09");
+  assert.equal(nextStep([late, today], ctx()).card.id, "p0006"); // earliest due first
+  const s = nextStep([today], ctx());
+  assert.deepEqual([s.kind, s.send], ["make", "/goat-make p0007"]); // send text
+  assert.equal(nextStep([card("n", "idea", "2026-12-12")], ctx()).kind, "make");
+  const d = nextStep([card("n", "idea", "2026-12-13"), card("soon", "idea", "soon")], ctx());
+  assert.deepEqual([d.kind, d.card.id, d.send], ["done", "n", "/goat-make n"]);
+});
+
+test("done: nothing left gives a null card and no send", () => {
+  const s = nextStep([card("x", "posted", "2026-12-08")], ctx());
+  assert.deepEqual([s.kind, s.card, s.send, s.locked], ["done", null, "", false]);
 });
