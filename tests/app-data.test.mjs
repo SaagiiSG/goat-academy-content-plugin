@@ -40,6 +40,15 @@ test("loadBoard reads cards, plan and pending requests", async () => {
   assert.deepEqual(b.pendingRequests, [{ file: "a.json", card: "p0001", kind: "change" }]);
 });
 
+test("loadBoard returns progress", async () => {
+  const { fake, card, put } = await fixture();
+  await put("posts/p0001/card.json", card("p0001"));
+  assert.equal((await loadBoard(fake)).progress, null);
+  const progress = { card: "p0001", n: 2, total: 5, label: "x", paid: false, at: "2026-12-09T10:00:00Z" };
+  await put("progress.json", progress);
+  assert.deepEqual((await loadBoard(fake)).progress, progress);
+});
+
 test("missing folder gives an empty board", async () => {
   const { fake } = await fixture();
   const b = await loadBoard(fake);

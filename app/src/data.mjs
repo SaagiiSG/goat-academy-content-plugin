@@ -8,7 +8,7 @@ const p2 = n => String(n).padStart(2, "0");
 const day = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; // local date, same as pace.mjs localToday
 
 /** @typedef {{id:string,status:string,history:string[],[k:string]:any}} Card */
-/** @typedef {{cards:Card[],plan:any,state:any,pendingRequests:{file:string,card:string,kind:string}[],results:any[],missing:boolean,loadedAt:string}} Board */
+/** @typedef {{cards:Card[],plan:any,state:any,pendingRequests:{file:string,card:string,kind:string}[],results:any[],progress:{card:string,n:number,total:number,label:string,paid:boolean,at:string}|null,missing:boolean,loadedAt:string}} Board */
 
 const readJson = async (fs, p) => JSON.parse(await fs.readFile(p, "utf8"));
 const list = async (fs, p) => ((await fs.exists(p)) ? fs.readdir(p) : []);
@@ -17,7 +17,7 @@ const list = async (fs, p) => ((await fs.exists(p)) ? fs.readdir(p) : []);
 export async function loadBoard(desktop) {
   const fs = desktop.fs;
   const loadedAt = new Date().toISOString();
-  if (!(await fs.exists(HOME))) return { cards: [], plan: null, state: {}, pendingRequests: [], results: [], missing: true, loadedAt };
+  if (!(await fs.exists(HOME))) return { cards: [], plan: null, state: {}, pendingRequests: [], results: [], progress: null, missing: true, loadedAt };
   const cards = [];
   for (const e of await list(fs, `${HOME}/posts`)) {
     if (!e.isDirectory || !/^p\d+$/.test(e.name)) continue;
@@ -41,7 +41,9 @@ export async function loadBoard(desktop) {
   }
   let results = [];
   try { if (await fs.exists(`${HOME}/results.md`)) results = parseResults(await fs.readFile(`${HOME}/results.md`, "utf8")); } catch { /* no numbers yet */ }
-  return { cards, plan, state, pendingRequests, results, missing: false, loadedAt };
+  let progress = null;
+  try { progress = await readJson(fs, `${HOME}/progress.json`); } catch { /* no progress yet */ }
+  return { cards, plan, state, pendingRequests, results, progress, missing: false, loadedAt };
 }
 
 /** Re-reads card.json, applies the change, writes tmp, re-checks, renames. Throws "stale: ..." if Claude wrote meanwhile. */

@@ -50,15 +50,17 @@ const cmpVersion = (a, b) => {
 export async function findClaudeBinary(fs, home, platform) {
   if (platform !== "darwin") return null;
   const root = `${home}/Library/Application Support/Claude/claude-code`;
-  if (await fs.exists(root)) {
-    const versions = (await fs.readdir(root)).filter(e => e.isDirectory).map(e => e.name).sort((a, b) => cmpVersion(b, a));
-    for (const v of versions) {
-      for (const h of (await fs.readdir(`${root}/${v}`)).filter(e => e.isDirectory)) {
-        const p = `${root}/${v}/${h.name}/claude.app/Contents/MacOS/claude`;
-        if (await fs.exists(p)) return p;
+  try {
+    if (await fs.exists(root)) {
+      const versions = (await fs.readdir(root)).filter(e => e.isDirectory).map(e => e.name).sort((a, b) => cmpVersion(b, a));
+      for (const v of versions) {
+        for (const h of (await fs.readdir(`${root}/${v}`)).filter(e => e.isDirectory)) {
+          const p = `${root}/${v}/${h.name}/claude.app/Contents/MacOS/claude`;
+          if (await fs.exists(p)) return p;
+        }
       }
     }
-  }
+  } catch { /* unreadable Application Support: try the other places */ }
   for (const p of [`${home}/.local/bin/claude`, "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) {
     if (await fs.exists(p)) return p;
   }
@@ -74,7 +76,7 @@ export function lineSplitter() {
     buf = /** @type {string} */ (lines.pop());
     const out = [];
     for (const l of lines) {
-      try { out.push(JSON.parse(l)); } catch { /* hook or profile noise */ }
+      try { const v = JSON.parse(l); if (typeof v === "object" && v !== null) out.push(v); } catch { /* hook or profile noise */ }
     }
     return out;
   };

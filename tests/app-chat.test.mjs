@@ -74,3 +74,12 @@ test("spawnArgs resumes only today", () => {
   assert.equal(spawnArgs({ session_id: "S", session_date: "2026-12-08" }, "2026-12-09").includes("--resume"), false);
   assert.equal(spawnArgs({}, "2026-12-09").includes("--resume"), false);
 });
+
+test("lineSplitter skips lines that are not objects", () => {
+  assert.deepEqual(lineSplitter()('5\nnull\n"s"\n{"a":1}\n'), [{ a: 1 }]);
+});
+
+test("findClaudeBinary falls through when Application Support throws", async () => {
+  const fs = { exists: async p => p === "/opt/homebrew/bin/claude" || p === AS, readdir: async () => { throw new Error("EACCES"); } };
+  assert.equal(await findClaudeBinary(fs, "/h", "darwin"), "/opt/homebrew/bin/claude");
+});
