@@ -61,8 +61,8 @@ export async function setStatus(desktop, card, to, { note, waitingOn } = {}) {
   return next;
 }
 
-export async function queueRequest(desktop, { kind, card = "", text = "" }, d = new Date()) {
-  const base = `${day(d).replaceAll("-", "")}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${card || "studio"}-${kind}`;
+export async function queueRequest(desktop, { kind, card, text = "" }, d = new Date()) {
+  const base = `${day(d).replaceAll("-", "")}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${card}-${kind}`;
   await desktop.fs.mkdir(`${HOME}/requests`, { recursive: true });
   let name = `${base}.json`;
   for (let n = 2; (await desktop.fs.exists(`${HOME}/requests/${name}`)) || (await desktop.fs.exists(`${HOME}/requests/done/${name}`)); n++) name = `${base}-${n}.json`;

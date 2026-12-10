@@ -58,6 +58,7 @@ export function App() {
   const [askStop, setAskStop] = useState(false) // the stop confirmation: ChatPanel draws it, the menu bar can open it too
   const chat = useRef<ReturnType<typeof createChat> | null>(null)
   const panel = useRef<PanelApi>(null)
+  const sending = useRef(false) // a next-step button's send is in flight
   const full = perm === "granted"
   const canChat = full && !!desktop?.childProcess && !!desktop?.os
 
@@ -198,13 +199,18 @@ export function App() {
   const onError = (e: unknown) => say(errText(e), true)
   const openCode = (prompt: string) => void openClaudeCode(desktop, prompt).catch(onError)
   const chatHooks: ChatHooks = {
-    running, activity: cs.activity, progress, openCode,
-    send: (text) => void chat.current?.send(text).catch(onError),
+    activity: cs.activity, openCode,
+    // Not running (checking, signed out, no chat): Claude Code opens with the text typed in. A double press sends once.
+    send: (text) => {
+      if (sending.current) return
+      sending.current = true
+      Promise.resolve(chat.current?.send(text)).then((ok) => ok || openCode(text), onError).finally(() => (sending.current = false))
+    },
     prefill: (text) => panel.current?.prefill(text),
     focusQuestion: (id) => panel.current?.focusQuestion(id),
   }
   const home = {
-    plan, cards, pending, canAct, state: board?.state ?? {}, results: board?.results ?? [], chat: chatHooks,
+    plan, cards, pending, canAct, state: board?.state ?? {}, results: board?.results ?? [], chat: chatHooks, step,
     desktop: full ? desktop : null,
     busy: (id: string) => busy.includes(id),
     onOpen: setOpenId,
@@ -259,6 +265,7 @@ export function App() {
           onAct={home.onAct}
           onOpen={setOpenId}
           openCode={openCode}
+          send={chatHooks.send}
           onError={onError}
           askStop={askStop}
           setAskStop={setAskStop}

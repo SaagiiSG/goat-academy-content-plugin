@@ -1,4 +1,5 @@
 import type { Action } from "@/components/CardSheet"
+import type { Step } from "@/components/ChatPanel"
 
 export type Post = Record<string, any>
 
@@ -15,6 +16,7 @@ export type ViewProps = {
   onAct: (c: Post, a: Action, text?: string, files?: File[]) => void // "answer" | "footage" | "approve" | "skip" | "change" | ...
   desktop: any // the desktop API with full access, else null: Өнөөдөр reads the draft's first slide
   chat: ChatHooks
+  step: Step // nextStep(), computed once in App for the Өнөөдөр top card and the chat panel
 }
 
 /** progress.json from `cards.mjs progress`: goat-make's current step. */
@@ -32,9 +34,7 @@ export type ChatState = {
 
 /** What the views use to reach the chat panel. */
 export type ChatHooks = {
-  running: boolean
   activity: string
-  progress: Progress | null
   send: (text: string) => void
   prefill: (text: string) => void
   openCode: (prompt: string) => void

@@ -23,7 +23,7 @@ export type Step = { kind: string; card: Post | null; progress: Progress | null;
 type Msg = { role: string; text: unknown; at: string; kind?: string }
 
 /** The Claude chat on the right (spec 5.4, mockup A). App owns the chat process; this draws it and routes the composer. */
-export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, openCode, onError, askStop, setAskStop }: {
+export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, openCode, send, onError, askStop, setAskStop }: {
   api: RefObject<PanelApi | null>
   chat: { send: (text: string) => Promise<boolean>; stop: () => Promise<void>; signIn: () => Promise<void> } | null
   st: ChatState
@@ -33,6 +33,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   onAct: (c: Post, a: Action, text?: string, files?: File[]) => Promise<boolean>
   onOpen: (id: string) => void
   openCode: (prompt: string) => void
+  send: (text: string) => void // ChatHooks.send: one send per press, Claude Code when the chat can't run
   onError: (e: unknown) => void // App's error toast
   askStop: boolean
   setAskStop: (open: boolean) => void
@@ -91,7 +92,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   }
 
   const n = step.card
-  const go = step.send ? () => chat?.send(step.send).catch(onError)
+  const go = step.send ? () => send(step.send)
     : step.code ? () => openCode(step.code)
     : n && step.kind === "draft" ? () => onOpen(n.id)
     : n && step.kind === "waiting" ? () => ask(n.id)
