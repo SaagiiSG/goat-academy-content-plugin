@@ -25,6 +25,7 @@ const fx: Fx[] = [
   ["posted", "2026-12-05", "20:00", "video-ai", ["tiktok"], "Шинэ эзний 30 хоног"],
   ["skipped", "2026-12-15", "12:30", "carousel", ["instagram"], "Кофены үрийн 4 төрөл"],
 ]
+const ANGLES = ["Цаг хэмнэнэ", "Мөнгө хэмнэнэ", "Анхны 30 хоногоо давах"]
 const ev = (pl: string[]) => [...(pl.some((p) => p !== "tiktok") ? ["meta"] : []), ...(pl.includes("tiktok") ? ["tiktok"] : [])]
 fx.forEach(([status, date, time, media, platforms, hook, extra], i) => {
   const id = `p${String(i + 1).padStart(4, "0")}`
@@ -36,7 +37,7 @@ fx.forEach(([status, date, time, media, platforms, hook, extra], i) => {
   if (status === "waiting") history.push("2026-12-07 21:30 · claude · idea → waiting · story needed")
   if (status === "skipped") history.push("2026-12-08 08:05 · app · idea → skipped")
   put(`${H}/posts/${id}/card.json`, {
-    ...base, id, plan: "2026-12-08", date, status, media, platforms, hook_a: hook, hook_b: "Нэг өөрчлөлт, хоёр дахин их дараалал",
+    ...base, angle: ANGLES[i % 3], mission: ["attract", "nurture", "position", "convert"][i % 4], id, plan: "2026-12-08", date, status, media, platforms, hook_a: hook, hook_b: "Нэг өөрчлөлт, хоёр дахин их дараалал",
     times: Object.fromEntries(events.map((e) => [e, e === "tiktok" ? "20:00" : time])),
     uploaded: Object.fromEntries(events.map((e) => [e, null])), waiting_on: null, ...extra, history,
   })
@@ -62,9 +63,24 @@ put(`${H}/state.json`, { setup_done: true })
 put(`${H}/plan/2026-12-08.json`, {
   id: "2026-12-08", start: "2026-12-08", end: "2027-01-04", posts_per_week: 4,
   goal: "Instagram-аас сард 30 шинэ үйлчлүүлэгч", avatar: base.avatar,
-  angles: ["Цаг хэмнэнэ", "Мөнгө хэмнэнэ", "Анхны 30 хоногоо давах"],
+  angles: ANGLES, mix: { attract: 7, nurture: 2, position: 5, convert: 2 },
 })
+put(`${H}/results.md`, [
+  "| date | platform | card id | format | idea id | hook | views 48h | views 7d | likes | comments | saves | notes |",
+  "|---|---|---|---|---|---|---|---|---|---|---|---|",
+  "| 2026-12-03 | instagram | p0009 | Өмнө / Дараа | I-0001 | Түрээс | 1.4K | 2,310 | 88 | 12 | 31 | |",
+  "| 2026-12-05 | tiktok | p0010 | Өмнө / Дараа | I-0002 | 30 хоног | 640 | | 21 | 3 | | |",
+].join("\n"))
 put(`${H}/requests/20261208-090000-p0001-change.json`, { kind: "change", card: "p0001", text: "богинохон", at: "2026-12-08T09:00:00Z", by: "app" })
+
+// ?real: Saagii's own plan and cards from app/.dev-real.json (git-ignored, never committed: the repo is public).
+const real = Object.values(import.meta.glob("../.dev-real.json", { eager: true, import: "default" }))[0] as any
+if (real && location.search.includes("real")) {
+  for (const k of [...files.keys()]) if (/\/(posts|plan|requests)\/|results\.md$/.test(k)) files.delete(k)
+  for (const c of real.cards) put(`${H}/posts/${c.id}/card.json`, { history: [], uploaded: {}, ...c })
+  put(`${H}/plan/${real.plan.id}.json`, real.plan)
+  put(`${H}/state.json`, { setup_done: true, ...real.state })
+}
 
 const kids = (dir: string) => {
   const seen = new Map<string, boolean>()

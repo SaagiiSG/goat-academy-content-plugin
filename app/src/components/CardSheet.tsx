@@ -18,7 +18,7 @@ type Files = { script?: string; caption?: string; slides: string[]; video?: { pa
 const VIDEO_INLINE = 20 * 1024 * 1024
 const histParts = (h: unknown) => s(h).split(" · ")
 /** The note of the newest history line that has one: why a failed card failed. */
-const lastNote = (c: Post) =>
+export const lastNote = (c: Post) =>
   (Array.isArray(c.history) ? c.history : []).map(histParts).filter((p: string[]) => p.length > 3).pop()?.slice(3).join(" · ") ?? ""
 /** "draft → approved" said with the board's Mongolian names. */
 const histText = (h: unknown) => s(h).replace(/\b([a-z]+) → ([a-z]+)\b/, (m, a, b) => `${t.status[a] ?? a} → ${t.status[b] ?? b}`)

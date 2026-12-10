@@ -110,7 +110,7 @@ export async function decide(home, now) {
   try {
     const version = JSON.parse(await readFile(pluginJson, "utf8")).version;
     if (state.app_url && state.app_version !== version)
-      notes.push(`The plugin is version ${version} but the member's GOAT студи app is ${state.app_version ?? "unknown"}. Offer in one Mongolian line to update the app with /goat-studio.`);
+      notes.push(`The plugin is version ${version} but the member's GOAT студи app is ${state.app_version ?? "unknown"}. Offer in one Mongolian line to update the app with /goat-studio, and say that after the update the app asks for access once more («Эрх өгөх»).`);
   } catch { /* no plugin.json */ }
 
   return notes.length ? notes.join(" ") : null;

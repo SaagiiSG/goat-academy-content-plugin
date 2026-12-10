@@ -55,7 +55,7 @@ other cards or files because of it.
 | `change` | Re-make `card` using `text` as the change. Card in `draft`: remake, it stays `draft`. Card in `idea`: make it as in steps 2-6. Card in `waiting`: `set idea` first (see above), then as `idea` |
 | `answer` | `text` is the answer to the card's `waiting_on`. Write it into the card's `script.md` notes, then make the card as in steps 2-6 |
 | `footage` | New clips are in `posts/<id>/raw/`. Re-make the card with them (step 3 order, now with these clips first) |
-| `make-next` | Make the next due card (step 2, the first one) |
+| `make-next` | Make the next due card (step 2, the first one). Several `make-next` files count as one: make one card, then move them all |
 
 A request for a card that does not exist, or whose status does not fit (for example `posted`),
 is not done: tell the member in one line, then move the file anyway.

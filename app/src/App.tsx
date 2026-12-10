@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { appendTaste, cacheBoard, cachedBoard, loadBoard, queueRequest, saveFootage, setStatus } from "./data.mjs"
+import { appendTaste, cacheBoard, cachedBoard, loadBoard, openClaudeCode, queueRequest, saveFootage, setStatus } from "./data.mjs"
 import { drawIcon } from "./icon"
 import { errText, t } from "./copy"
 import { Alert, AlertTitle } from "@/components/ui/alert"
@@ -8,11 +8,20 @@ import { Board } from "@/components/Board"
 import { CardSheet, type Action } from "@/components/CardSheet"
 import { InstallGate } from "@/components/InstallGate"
 import { TopStrip } from "@/components/TopStrip"
+import { StatsView } from "@/components/Views"
+import { MonthView } from "@/components/MonthView"
+import { SettingsView } from "@/components/SettingsView"
+import { StrategyView } from "@/components/StrategyView"
+import { TodayView } from "@/components/TodayView"
 
 type Post = Record<string, any>
 // Always the same object: options that differ from the window's rebuild it and reload the page.
 const WINDOW = { width: 1100, height: 720, titleBarStyle: "hiddenInset", dragHeight: 36 }
 const STUDIO = "studio" // busy key for the strip's make-next button
+const VIEWS = ["today", "month", "strategy", "board", "stats"]
+const START_KEY = "goat-studio-start"
+const savedStart = () => { try { const v = localStorage.getItem(START_KEY) ?? ""; return VIEWS.includes(v) ? v : "today" } catch { return "today" } }
+const firstView = () => (import.meta.env.DEV && [...VIEWS, "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : savedStart())
 
 async function getDesktop(): Promise<any> {
   if (import.meta.env.DEV) return location.search.includes("ro") ? null : (await import("./dev-mock")).mockDesktop
@@ -32,6 +41,8 @@ export function App() {
   const [loadError, setLoadError] = useState("")
   const [openId, setOpenId] = useState<string | null>(null)
   const [showSkipped, setShowSkipped] = useState(false)
+  const [view, setView] = useState(firstView)
+  const [start, setStart] = useState(savedStart)
   const [busy, setBusy] = useState<string[]>([])
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null)
   const inflight = useRef(new Set<string>()) // sync guard: a double click never starts two writes
@@ -117,17 +128,17 @@ export function App() {
     }
   }
 
-  // Hands a queued request to Claude. 8 Dec spike: room.sendToClaudeSession has no session from the installed window, so the hook picks requests up.
-  const handOff = async (_file: string) => {}
+  // 8 Dec spike: room.sendToClaudeSession has no session from the installed window, so the hook picks requests up.
+  // «Дараагийнхыг хийх» also opens a Claude Code session with /goat-make typed in; answers just queue.
 
   // Request first, status second. A failed queue write changes nothing, so the typed text stays in the box.
   // A failed status write (stale) still leaves the request file, and goat-make step 1 re-makes the card from it.
   const request = async (c: Post | null, kind: string, text = "") => {
     if (c && kind === "change") await appendTaste(desktop, c.id, "change", text)
-    const file = await queueRequest(desktop, { kind, card: c?.id ?? "", text })
+    await queueRequest(desktop, { kind, card: c?.id ?? "", text })
     let done = t.queuedToast
     if (c) await setStatus(desktop, c, "idea", { note: kind }).catch(() => (done = t.queuedAnyway))
-    await handOff(file)
+    if (kind === "make-next") await openClaudeCode(desktop, "/goat-make").then(() => (done = t.openedCode), () => {})
     return done
   }
 
@@ -161,6 +172,19 @@ export function App() {
   const cards: Post[] = board?.cards ?? []
   const pending = new Set<string>((board?.pendingRequests ?? []).map((r: Post) => r.card))
   const open = cards.find((c) => c.id === openId) ?? null
+  const plan = board?.plan ?? null
+  const canAct = full && !board?.missing
+  const pickStart = (v: string) => {
+    setStart(v)
+    try { localStorage.setItem(START_KEY, v) } catch { /* storage may be blocked: the choice lasts this session */ }
+  }
+  const home = {
+    plan, cards, pending, canAct, state: board?.state ?? {}, results: board?.results ?? [],
+    busy: (id: string) => busy.includes(id),
+    onOpen: setOpenId,
+    onAct: (c: Post, a: Action, text = "", files: File[] = []) => act(c)(a, text, files),
+    onMakeNext: () => run(STUDIO, () => request(null, "make-next")),
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -169,14 +193,16 @@ export function App() {
         {t.app}
       </header>
       <TopStrip
-        plan={board?.plan ?? null}
+        views={VIEWS}
+        view={view}
+        onView={setView}
         waiting={cards.filter((c) => c.status === "waiting" || c.status === "failed").length}
         skipped={cards.filter((c) => c.status === "skipped").length}
         showSkipped={showSkipped}
         onToggleSkipped={() => setShowSkipped((v) => !v)}
-        onMakeNext={() => run(STUDIO, () => request(null, "make-next"))}
+        onMakeNext={home.onMakeNext}
         busy={busy.includes(STUDIO)}
-        canAct={full && !board?.missing}
+        canAct={canAct}
       />
       {!full && perm && <InstallGate desktop={desktop} perm={perm} onRecheck={() => recheck()} />}
       {loadError && (
@@ -189,7 +215,14 @@ export function App() {
           <Alert><AlertTitle>{t.missing}</AlertTitle></Alert>
         </div>
       ) : (
-        <Board cards={cards} pending={pending} showSkipped={showSkipped} onOpen={setOpenId} />
+        <>
+          {view === "today" && <TodayView {...home} />}
+          {view === "month" && <MonthView {...home} />}
+          {view === "strategy" && <StrategyView {...home} />}
+          {view === "board" && <Board cards={cards} pending={pending} showSkipped={showSkipped} onOpen={setOpenId} />}
+          {view === "stats" && <StatsView plan={plan} cards={cards} results={board?.results ?? []} />}
+          {view === "settings" && <SettingsView views={VIEWS} start={start} onStart={pickStart} />}
+        </>
       )}
       <CardSheet
         card={open}

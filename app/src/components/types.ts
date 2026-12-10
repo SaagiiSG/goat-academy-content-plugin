@@ -1,0 +1,17 @@
+import type { Action } from "@/components/CardSheet"
+
+export type Post = Record<string, any>
+
+/** What App hands every home view (Өнөөдөр, Сар, Стратеги). */
+export type ViewProps = {
+  plan: Post | null // plan/<start>.json: goal, avatar, angles[3], mix, posts_per_week, start, end
+  cards: Post[] // every posts/<id>/card.json, sorted by date
+  results: Post[] // results.md rows from goat-review (parseResults in weeks.mjs); [] until posts are live
+  state: Post // state.json: upload_log, cooldown_until, read_cooldown_until, ...
+  pending: Set<string> // card ids that already have a queued request
+  canAct: boolean // false: read-only (no file access yet), so action buttons are disabled
+  busy: (id: string) => boolean // a write for this card is in flight
+  onOpen: (id: string) => void // opens the card sheet
+  onAct: (c: Post, a: Action, text?: string, files?: File[]) => void // "answer" | "footage" | "approve" | "skip" | "change" | ...
+  onMakeNext: () => void
+}

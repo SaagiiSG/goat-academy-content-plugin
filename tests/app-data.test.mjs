@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { loadBoard, setStatus, queueRequest, appendTaste, saveFootage } from "../app/src/data.mjs";
+import { loadBoard, setStatus, queueRequest, appendTaste, saveFootage, openClaudeCode } from "../app/src/data.mjs";
 
 async function fixture() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "appdata-"));
@@ -86,6 +86,8 @@ test("queueRequest writes the request file", async () => {
   assert.ok(!isNaN(new Date(r.at)));
   const s = await queueRequest(fake, { kind: "make-next" });
   assert.match(s, /-studio-make-next\.json$/);
+  assert.equal(await queueRequest(fake, { kind: "make-next" }), null, "a second make-next is not queued while one waits");
+  assert.equal((await fs.readdir(path.join(home, "requests"))).filter(n => n.includes("make-next")).length, 1);
 });
 
 test("queueRequest never overwrites a same-second request", async () => {
@@ -117,4 +119,13 @@ test("saveFootage writes files and refuses over 500 MB", async () => {
   assert.equal((await fs.readFile(path.join(home, "posts/p0001/raw/a.mp4"))).length, 3);
   const big = { name: "b.mp4", size: 501 * 1024 * 1024, arrayBuffer: async () => { throw new Error("read"); } };
   await assert.rejects(saveFootage(fake, "p0001", [big]), /Finder/);
+});
+
+test("openClaudeCode opens claude://code/new with the prompt encoded, per platform, and throws on failure", async () => {
+  const ran = [];
+  const fake = (platform, code = 0) => ({ os: { platform: async () => platform }, childProcess: { exec: async (cmd) => (ran.push(cmd), { code, stderr: code ? "no handler" : "" }) } });
+  await openClaudeCode(fake("darwin"), "/goat-make");
+  await openClaudeCode(fake("win32"), "a \"b\" & c");
+  assert.deepEqual(ran, ['open "claude://code/new?q=%2Fgoat-make"', 'start "" "claude://code/new?q=a%20%22b%22%20%26%20c"']);
+  await assert.rejects(openClaudeCode(fake("darwin", 1), "x"), /open failed: no handler/);
 });

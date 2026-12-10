@@ -1,5 +1,6 @@
 // Data layer over the Claude desktop file API. Plain JS so node --test can import it.
 import { applyStatus } from "../../scripts/lib/card-core.mjs";
+import { parseResults } from "./weeks.mjs";
 
 export const HOME = "~/.goat-academy";
 const MAX_FOOTAGE = 500 * 1024 * 1024;
@@ -7,7 +8,7 @@ const p2 = n => String(n).padStart(2, "0");
 const day = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; // local date, same as pace.mjs localToday
 
 /** @typedef {{id:string,status:string,history:string[],[k:string]:any}} Card */
-/** @typedef {{cards:Card[],plan:any,state:any,pendingRequests:{file:string,card:string,kind:string}[],missing:boolean,loadedAt:string}} Board */
+/** @typedef {{cards:Card[],plan:any,state:any,pendingRequests:{file:string,card:string,kind:string}[],results:any[],missing:boolean,loadedAt:string}} Board */
 
 const readJson = async (fs, p) => JSON.parse(await fs.readFile(p, "utf8"));
 const list = async (fs, p) => ((await fs.exists(p)) ? fs.readdir(p) : []);
@@ -16,7 +17,7 @@ const list = async (fs, p) => ((await fs.exists(p)) ? fs.readdir(p) : []);
 export async function loadBoard(desktop) {
   const fs = desktop.fs;
   const loadedAt = new Date().toISOString();
-  if (!(await fs.exists(HOME))) return { cards: [], plan: null, state: {}, pendingRequests: [], missing: true, loadedAt };
+  if (!(await fs.exists(HOME))) return { cards: [], plan: null, state: {}, pendingRequests: [], results: [], missing: true, loadedAt };
   const cards = [];
   for (const e of await list(fs, `${HOME}/posts`)) {
     if (!e.isDirectory || !/^p\d+$/.test(e.name)) continue;
@@ -38,7 +39,9 @@ export async function loadBoard(desktop) {
     if (!e.isFile || !e.name.endsWith(".json")) continue;
     try { const r = await readJson(fs, `${HOME}/requests/${e.name}`); pendingRequests.push({ file: e.name, card: r.card ?? "", kind: r.kind }); } catch { /* skip */ }
   }
-  return { cards, plan, state, pendingRequests, missing: false, loadedAt };
+  let results = [];
+  try { if (await fs.exists(`${HOME}/results.md`)) results = parseResults(await fs.readFile(`${HOME}/results.md`, "utf8")); } catch { /* no numbers yet */ }
+  return { cards, plan, state, pendingRequests, results, missing: false, loadedAt };
 }
 
 /** Re-reads card.json, applies the change, writes tmp, re-checks, renames. Throws "stale: ..." if Claude wrote meanwhile. */
@@ -57,12 +60,22 @@ export async function setStatus(desktop, card, to, { note, waitingOn } = {}) {
 }
 
 export async function queueRequest(desktop, { kind, card = "", text = "" }, d = new Date()) {
+  // One pending make-next is enough: 8 Dec, four test presses queued four posts. Returns null when skipped.
+  if (kind === "make-next" && (await list(desktop.fs, `${HOME}/requests`)).some(e => e.name.includes("-studio-make-next"))) return null;
   const base = `${day(d).replaceAll("-", "")}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${card || "studio"}-${kind}`;
   await desktop.fs.mkdir(`${HOME}/requests`, { recursive: true });
   let name = `${base}.json`;
   for (let n = 2; (await desktop.fs.exists(`${HOME}/requests/${name}`)) || (await desktop.fs.exists(`${HOME}/requests/done/${name}`)); n++) name = `${base}-${n}.json`;
   await desktop.fs.writeFile(`${HOME}/requests/${name}`, JSON.stringify({ kind, card, text, at: d.toISOString(), by: "app" }, null, 2) + "\n", "utf8");
   return name;
+}
+
+/** Opens a new Claude Code session in Claude Desktop with `prompt` typed in, not sent (claude://code/new, support.claude.com 14729294). */
+export async function openClaudeCode(desktop, prompt) {
+  const url = `claude://code/new?q=${encodeURIComponent(prompt)}`; // encoded: no quotes or spaces reach the shell
+  const win = (await desktop.os.platform()) === "win32";
+  const r = await desktop.childProcess.exec(win ? `start "" "${url}"` : `open "${url}"`, { timeout: 10000 });
+  if (r.code !== 0) throw new Error(`open failed: ${r.stderr || r.code}`);
 }
 
 export async function appendTaste(desktop, cardId, verdict, note) {

@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is([data-theme="dark"] *, :root:not([data-theme="light"]) *));
+/* dark: = a forced dark theme, or the system's dark mode unless the page forces light. */
+@custom-variant dark {
+  &:where([data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme="light"]) *) { @slot; } }
+}
 
 :root {
   --background: #F3F1EC;
@@ -21,6 +25,9 @@
   --border: #D9D5CC;
   --input: #D9D5CC;
   --ring: #D8431E;
+  --angle-1: #2a78d6;
+  --angle-2: #1baf7a;
+  --angle-3: #eda100;
   --radius: 0.75rem;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
@@ -45,6 +52,9 @@
     --border: #3A3C46;
     --input: #3A3C46;
     --ring: #D8431E;
+    --angle-1: #3987e5;
+    --angle-2: #199e70;
+    --angle-3: #c98500;
   }
 }
 
@@ -67,6 +77,9 @@
   --border: #3A3C46;
   --input: #3A3C46;
   --ring: #D8431E;
+  --angle-1: #3987e5;
+  --angle-2: #199e70;
+  --angle-3: #c98500;
 }
 
 @theme inline {
@@ -89,6 +102,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-angle-1: var(--angle-1);
+  --color-angle-2: var(--angle-2);
+  --color-angle-3: var(--angle-3);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -113,3 +129,6 @@
     overflow-x: hidden;
   }
 }
+
+/* Unlayered and more specific than @layer base: a host page reset must not paint the page white under dark cards (8 Dec screenshot). */
+html:root, html:root body { background-color: var(--background); color: var(--foreground); }
