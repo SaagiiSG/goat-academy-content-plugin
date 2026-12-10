@@ -138,6 +138,7 @@ export const t = {
     retry: "Дахин оролдох",
     answer: "Хариулах",
     tomorrow: "Маргаашийнхыг хийх",
+    view: "Харах", // R8: the chat's draft card opens the sheet (the preview lives there)
   },
   today: "Өнөөдөр",
   posts: "пост",

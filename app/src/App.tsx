@@ -103,7 +103,7 @@ export function App() {
   useEffect(() => {
     if (!canChat || chat.current) return
     const c = (chat.current = createChat(desktop, setChatState))
-    c.check().then(() => c.state().status === "idle" && c.greet())
+    c.check().then(() => c.state().status === "idle" && c.greet()).catch((e: unknown) => say(errText(e), true))
   }, [canChat, desktop])
 
   useEffect(() => {
@@ -201,10 +201,11 @@ export function App() {
   const running = cs.status === "working"
   const progress = board?.progress ?? null
   const step: Step = nextStep(cards, { progress, running, state: board?.state ?? {}, now: new Date() })
-  const openCode = (prompt: string) => void openClaudeCode(desktop, prompt).catch((e: unknown) => say(errText(e), true))
+  const onError = (e: unknown) => say(errText(e), true)
+  const openCode = (prompt: string) => void openClaudeCode(desktop, prompt).catch(onError)
   const chatHooks: ChatHooks = {
     running, activity: cs.activity, progress, openCode,
-    send: (text) => void chat.current?.send(text),
+    send: (text) => void chat.current?.send(text).catch(onError),
     prefill: (text) => panel.current?.prefill(text),
     focusQuestion: (id) => panel.current?.focusQuestion(id),
   }
@@ -267,6 +268,7 @@ export function App() {
           onAct={home.onAct}
           onOpen={setOpenId}
           openCode={openCode}
+          onError={onError}
           askStop={askStop}
           setAskStop={setAskStop}
         />

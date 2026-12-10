@@ -14,7 +14,7 @@ import { t } from "@/copy"
 
 const c = t.chat
 const DOT: Record<string, string> = { idle: "bg-muted-foreground", working: "bg-(--ok)", stopped: "bg-primary" }
-const NEXT: Record<string, string> = { draft: t.next.approve, upload: t.next.upload, failed: t.next.retry, waiting: t.next.answer, make: t.next.make, done: t.next.tomorrow }
+const NEXT: Record<string, string> = { draft: t.next.view, upload: t.next.upload, failed: t.next.retry, waiting: t.next.answer, make: t.next.make, done: t.next.tomorrow }
 const MUTED = "text-xs text-muted-foreground"
 const day = (at: unknown) => ymd(new Date(s(at)))
 
@@ -23,7 +23,7 @@ export type Step = { kind: string; card: Post | null; progress: Progress | null;
 type Msg = { role: string; text: unknown; at: string; kind?: string }
 
 /** The Claude chat on the right (spec 5.4, mockup A). App owns the chat process; this draws it and routes the composer. */
-export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, openCode, askStop, setAskStop }: {
+export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, openCode, onError, askStop, setAskStop }: {
   api: RefObject<PanelApi | null>
   chat: { send: (text: string) => Promise<boolean>; stop: () => Promise<void>; signIn: () => Promise<void> } | null
   st: ChatState
@@ -33,6 +33,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   onAct: (c: Post, a: Action, text?: string, files?: File[]) => Promise<boolean>
   onOpen: (id: string) => void
   openCode: (prompt: string) => void
+  onError: (e: unknown) => void // App's error toast
   askStop: boolean
   setAskStop: (open: boolean) => void
 }) {
@@ -40,7 +41,8 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   const [saved, setSaved] = useState<Msg[]>([]) // answers saved this session: shown here, never written to chat.json
   const [answered, setAnswered] = useState<string[]>([])
   const [focusId, setFocusId] = useState("")
-  const [skipped, setSkipped] = useState(false)
+  const [skipped, setSkipped] = useState(false) // «Алгасах»: sends go to Claude until «Хариулах» or focusQuestion
+  const [signing, setSigning] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLDivElement>(null) // the shadcn Textarea takes no ref on React 18
   const pick = useRef<HTMLInputElement>(null)
@@ -50,13 +52,15 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
   const toBottom = () => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }
   const focusBox = () => requestAnimationFrame(() => { toBottom(); composer.current?.querySelector("textarea")?.focus() })
   const ask = (id: string) => { setFocusId(id); setSkipped(false); focusBox() }
-  useImperativeHandle(api, () => ({ prefill: (v) => { setText(v); focusBox() }, focusQuestion: ask }), [])
+  useImperativeHandle(api, () => ({ prefill: (v) => { setText((cur) => (cur.trim() ? v + cur : v)); focusBox() }, focusQuestion: ask }), [])
 
   const qs = cards.filter((x) => x.status === "waiting" && !answered.includes(x.id)) // cards arrive in date order
   const active = qs.find((x) => x.id === focusId) ?? qs[0] ?? null
+  useEffect(() => { if (active) setFocusId(active.id) }, [active?.id]) // pin it: a refresh that brings an earlier card can't switch the target under typed text
   const to = routeSend(active, skipped)
   const working = st.status === "working"
   const off = to === "answer" ? !canAct : !["idle", "working", "stopped"].includes(st.status)
+  const ph = to === "answer" ? t.answerPh : working ? c.phBusy : c.ph
   const msgs: Msg[] = saved.length ? [...st.messages, ...saved].sort((a, b) => s(a.at).localeCompare(s(b.at))) : st.messages
   const lastNext = msgs.map((m) => m.kind).lastIndexOf("next")
   useEffect(toBottom, [msgs.length, st.activity, active?.id, skipped, st.status, st.needsCode]) // sticks to the bottom
@@ -77,14 +81,17 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
       if (q) {
         setSaved((l) => [...l, { role: "saved", text: v, at: new Date().toISOString() }])
         setAnswered((a) => [...a, q.id])
-      } else setSkipped(false)
+        setFocusId((qs[qs.indexOf(q) + 1] ?? qs.find((x) => x.id !== q.id))?.id ?? "") // the next question, by id
+      }
+    } catch (e) {
+      onError(e) // the typed text stays
     } finally {
       sending.current = false
     }
   }
 
   const n = step.card
-  const go = step.send ? () => chat?.send(step.send)
+  const go = step.send ? () => chat?.send(step.send).catch(onError)
     : step.code ? () => openCode(step.code)
     : n && step.kind === "draft" ? () => onOpen(n.id)
     : n && step.kind === "waiting" ? () => ask(n.id)
@@ -121,6 +128,12 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
             {m.role === "saved" && <p className={cn(MUTED, "flex items-center gap-1 self-end")}><Check className="size-3.5" />{c.saved}</p>}
           </Fragment>
         ))}
+        {active && skipped && (
+          <p className={cn(MUTED, "flex items-center")}>
+            {c.q} {qs.indexOf(active) + 1} / {qs.length}
+            <Button variant="link" size="xs" className="ml-auto" onClick={() => ask(active.id)}>{t.next.answer}</Button>
+          </p>
+        )}
         {active && !skipped && (
           <Card size="sm" className="gap-1.5 px-3">
             <p className={cn(MUTED, "flex items-center")}>
@@ -137,7 +150,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
           <div className="flex flex-col items-start gap-2">
             <p className="text-muted-foreground">{st.status === "signedOut" ? c.signedOut : c[st.reason || "noAuto"]}</p>
             {st.status === "signedOut"
-              ? <Button size="sm" onClick={() => chat?.signIn().catch(() => {})}>{c.signIn}</Button>
+              ? <Button size="sm" disabled={signing} onClick={() => { setSigning(true); chat?.signIn().catch(onError).finally(() => setSigning(false)) }}>{c.signIn}</Button>
               : <Button size="sm" disabled={!canAct} onClick={() => openCode("/goat-make")}>{c.openCode}</Button>}
           </div>
         )}
@@ -147,8 +160,8 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
         <Textarea
           value={text}
           disabled={off}
-          aria-label={c.ph}
-          placeholder={working ? c.phBusy : c.ph}
+          aria-label={ph}
+          placeholder={ph}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
           className="max-h-40 bg-card"
@@ -184,7 +197,7 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
         {step.progress?.paid && <p className="text-muted-foreground">{c.stopPaid}</p>}
         <div className="flex justify-end gap-2 pt-3">
           <Button variant="outline" onClick={() => setAskStop(false)}>{t.close}</Button>
-          <Button variant="destructive" onClick={() => { setAskStop(false); chat?.stop() }}>{c.stop}</Button>
+          <Button variant="destructive" onClick={() => { setAskStop(false); chat?.stop().catch(onError) }}>{c.stop}</Button>
         </div>
       </dialog>
     </aside>
