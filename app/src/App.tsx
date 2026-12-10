@@ -21,14 +21,13 @@ import type { ChatHooks, ChatState } from "@/components/types"
 type Post = Record<string, any>
 // Always the same object: options that differ from the window's rebuild it and reload the page.
 const WINDOW = { width: 1100, height: 720, titleBarStyle: "hiddenInset", dragHeight: 36 }
-const STUDIO = "studio" // busy key for the strip's make-next button
 const VIEWS = ["today", "month", "strategy", "board", "stats"]
 const START_KEY = "goat-studio-start"
 const savedStart = () => { try { const v = localStorage.getItem(START_KEY) ?? ""; return VIEWS.includes(v) ? v : "today" } catch { return "today" } }
 const firstView = () => (import.meta.env.DEV && [...VIEWS, "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : savedStart())
 
 async function getDesktop(): Promise<any> {
-  if (import.meta.env.DEV) return location.search.includes("ro") ? null : (await import("./dev-mock")).mockDesktop
+  if (import.meta.env.DEV) return new URLSearchParams(location.search).has("ro") ? null : (await import("./dev-mock")).mockDesktop // "?progress" holds "ro" too
   return (await (window as any).claude?.use?.("desktop")?.catch(() => null)) ?? null
 }
 
@@ -148,17 +147,12 @@ export function App() {
   }
 
   // 8 Dec spike: room.sendToClaudeSession has no session from the installed window, so the hook picks requests up.
-  // «Дараагийнхыг хийх» also opens a Claude Code session with /goat-make typed in; answers just queue.
-
   // Request first, status second. A failed queue write changes nothing, so the typed text stays in the box.
   // A failed status write (stale) still leaves the request file, and goat-make step 1 re-makes the card from it.
-  const request = async (c: Post | null, kind: string, text = "") => {
-    if (c && kind === "change") await appendTaste(desktop, c.id, "change", text)
-    await queueRequest(desktop, { kind, card: c?.id ?? "", text })
-    let done = t.queuedToast
-    if (c) await setStatus(desktop, c, "idea", { note: kind }).catch(() => (done = t.queuedAnyway))
-    if (kind === "make-next") await openClaudeCode(desktop, "/goat-make").then(() => (done = t.openedCode), () => {})
-    return done
+  const request = async (c: Post, kind: string, text = "") => {
+    if (kind === "change") await appendTaste(desktop, c.id, "change", text)
+    await queueRequest(desktop, { kind, card: c.id, text })
+    return setStatus(desktop, c, "idea", { note: kind }).then(() => t.queuedToast, () => t.queuedAnyway)
   }
 
   const act = (c: Post) => (a: Action, text = "", files: File[] = []) =>
@@ -211,10 +205,10 @@ export function App() {
   }
   const home = {
     plan, cards, pending, canAct, state: board?.state ?? {}, results: board?.results ?? [], chat: chatHooks,
+    desktop: full ? desktop : null,
     busy: (id: string) => busy.includes(id),
     onOpen: setOpenId,
     onAct: (c: Post, a: Action, text = "", files: File[] = []) => act(c)(a, text, files),
-    onMakeNext: () => run(STUDIO, () => request(null, "make-next")),
   }
 
   return (
@@ -233,9 +227,6 @@ export function App() {
             skipped={cards.filter((c) => c.status === "skipped").length}
             showSkipped={showSkipped}
             onToggleSkipped={() => setShowSkipped((v) => !v)}
-            onMakeNext={home.onMakeNext}
-            busy={busy.includes(STUDIO)}
-            canAct={canAct}
           />
           {!full && perm && <InstallGate desktop={desktop} perm={perm} onRecheck={() => recheck()} />}
           {loadError && (

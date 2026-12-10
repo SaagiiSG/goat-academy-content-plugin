@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freshProgress, heroCards, left, nextPost, nextStep, pace, stepsDone } from "../app/src/today.mjs";
+import { freshProgress, left, nextPost, nextStep, pace, stepsDone } from "../app/src/today.mjs";
 
 const T = { meta: "12:30", tiktok: "20:00" };
 const cards = [ // sorted by date, as loadBoard hands them over
@@ -13,12 +13,6 @@ const cards = [ // sorted by date, as loadBoard hands them over
   { id: "b", status: "waiting", date: "2026-12-13", times: T },
   { id: "h", status: "idea", date: "soon", times: T },
 ];
-
-test("heroCards: waiting and failed by date, else the earliest draft, else none", () => {
-  assert.deepEqual(heroCards(cards).map(c => c.id), ["c", "b"]);
-  assert.deepEqual(heroCards(cards.filter(c => c.id !== "b" && c.id !== "c")).map(c => c.id), ["e"]);
-  assert.deepEqual(heroCards([{ status: "idea" }]), []);
-});
 
 test("nextPost: soonest time ahead, skips posted, skipped, failed and unreadable dates, moves on within a day", () => {
   const now = new Date(2026, 11, 8, 22, 0);

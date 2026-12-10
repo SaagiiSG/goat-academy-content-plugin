@@ -144,7 +144,7 @@ export function MonthView({ plan, cards, pending, canAct, busy, onOpen, onAct }:
                     <p className="mt-auto flex flex-col gap-1 rounded-lg bg-background p-3 text-sm"><b className="text-xs text-primary">{t.question}</b>{s(c.waiting_on)}</p>
                     <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.answerPh} disabled={off} className="min-h-0 shrink-0" />
                     <Button disabled={off || !text.trim()} onClick={() => onAct(c, "answer", text.trim())}>
-                      <Check />{t.answer}
+                      <Check />{t.next.answer}
                     </Button>
                   </>
               )}

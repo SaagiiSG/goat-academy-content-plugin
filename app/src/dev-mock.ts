@@ -84,6 +84,9 @@ if (real && location.search.includes("real")) {
   put(`${H}/state.json`, { setup_done: true, ...real.state })
 }
 
+// ?progress: a fresh progress.json, so Өнөөдөр shows the working card at 3 / 7.
+if (location.search.includes("progress")) put(`${H}/progress.json`, { card: "p0001", n: 3, total: 7, label: "Слайд зурж байна", paid: false, at: new Date().toISOString() })
+
 // Chat fakes: a claude binary, `auth status`, the login-shell env, and a process that answers every stdin line.
 // ?chat=off: no binary and every exec fails, to show the panel's fallback.
 const chatOff = location.search.includes("chat=off")

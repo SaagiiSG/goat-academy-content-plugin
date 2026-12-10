@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, ExternalLink, Pencil, Play, RotateCcw, SkipForward, Undo2, Upload, XIcon } from "lucide-react"
-import { HOME, readPreview } from "../data.mjs"
+import { HOME, readPreview, slidePaths } from "../data.mjs"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -50,9 +50,7 @@ function useFiles(desktop: any, c: Post | null) {
     const read = (p: string) => desktop.fs.readFile(p, "utf8").catch(() => undefined)
     ;(async () => {
       const [script, caption] = await Promise.all([read(`${dir}/script.md`), read(`${dir}/caption.md`)])
-      const names = ((await desktop.fs.readdir(`${dir}/slides`).catch(() => [])) as any[])
-        .filter((e) => e.isFile && /\.(png|jpe?g|webp)$/i.test(e.name)).map((e) => e.name).sort()
-      const slides = (await Promise.all(names.map((n) => readPreview(desktop, `${dir}/slides/${n}`).catch(() => "")))).filter(Boolean)
+      const slides = (await Promise.all((await slidePaths(desktop, id)).map((p: string) => readPreview(desktop, p).catch(() => "")))).filter(Boolean)
       const path = `${dir}/video.mp4`
       const st = await desktop.fs.stat(path).catch(() => null)
       const video = st ? { path, src: st.size <= VIDEO_INLINE ? `data:video/mp4;base64,${await desktop.fs.readFile(path, "base64")}` : undefined } : undefined
@@ -79,7 +77,7 @@ function WaitingPanel({ c, canAct, busy, onAction }: { c: Post; canAct: boolean;
           <Textarea id="answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder={t.answerPh} disabled={busy} className="bg-card dark:bg-card" />
           <Button className="self-start" disabled={busy || !answer.trim()} onClick={() => onAction("answer", answer.trim())}>
             {busy ? <Spinner aria-label={t.busy} /> : <Check />}
-            {t.answer}
+            {t.next.answer}
           </Button>
           <div
             onDragOver={(e) => { e.preventDefault(); setOver(true) }}
@@ -106,14 +104,14 @@ function Footer({ c, busy, onAction }: { c: Post; busy: boolean; onAction: (a: A
       <footer className="flex flex-col gap-2 border-t p-4">
         <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.notePh} disabled={busy} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={busy} onClick={() => onAction("approve", note.trim())}><Check />{t.approve}</Button>
+          <Button disabled={busy} onClick={() => onAction("approve", note.trim())}><Check />{t.next.approve}</Button>
           <Button variant="outline" disabled={busy || !note.trim()} onClick={() => onAction("change", note.trim())}><Pencil />{t.change}</Button>
           <Button variant="ghost" disabled={busy} onClick={() => onAction("skip", note.trim())}><SkipForward />{t.skip}</Button>
           {spin}
         </div>
       </footer>
     )
-  const one = { idea: ["skip", t.skip, SkipForward], failed: ["retry", t.retry, RotateCcw], skipped: ["restore", t.restore, Undo2] }[c.status as string] as
+  const one = { idea: ["skip", t.skip, SkipForward], failed: ["retry", t.next.retry, RotateCcw], skipped: ["restore", t.restore, Undo2] }[c.status as string] as
     | [Action, string, typeof Check]
     | undefined
   if (!one) return null

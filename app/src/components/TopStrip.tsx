@@ -1,10 +1,9 @@
-import { Plus, Settings } from "lucide-react"
+import { Settings } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
 import { t } from "@/copy"
 
-/** The view switcher, plus the actions every view shares. */
-export function TopStrip({ views, view, onView, waiting, skipped, showSkipped, onToggleSkipped, onMakeNext, busy, canAct }: {
+/** The view switcher, the board's skipped toggle and settings. */
+export function TopStrip({ views, view, onView, waiting, skipped, showSkipped, onToggleSkipped }: {
   views: string[]
   view: string
   onView: (v: string) => void
@@ -12,9 +11,6 @@ export function TopStrip({ views, view, onView, waiting, skipped, showSkipped, o
   skipped: number
   showSkipped: boolean
   onToggleSkipped: () => void
-  onMakeNext: () => void
-  busy: boolean
-  canAct: boolean
 }) {
   return (
     <section className="gutter flex flex-wrap items-center justify-between gap-2 pb-3">
@@ -42,10 +38,6 @@ export function TopStrip({ views, view, onView, waiting, skipped, showSkipped, o
             {t.status.skipped} · {skipped}
           </Button>
         )}
-        <Button onClick={onMakeNext} disabled={!canAct || busy}>
-          {busy ? <Spinner aria-label={t.busy} /> : <Plus />}
-          {t.makeNext}
-        </Button>
         <Button variant="ghost" size="icon" aria-label={t.settings} aria-pressed={view === "settings"} onClick={() => onView("settings")} className="aria-pressed:bg-accent">
           <Settings />
         </Button>

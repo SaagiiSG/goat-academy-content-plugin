@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { loadBoard, setStatus, queueRequest, appendTaste, saveFootage, openClaudeCode } from "../app/src/data.mjs";
+import { loadBoard, setStatus, queueRequest, appendTaste, saveFootage, openClaudeCode, slidePaths } from "../app/src/data.mjs";
 
 async function fixture() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "appdata-"));
@@ -93,10 +93,13 @@ test("queueRequest writes the request file", async () => {
   assert.equal(r.by, "app");
   assert.equal(r.card, "p0003");
   assert.ok(!isNaN(new Date(r.at)));
-  const s = await queueRequest(fake, { kind: "make-next" });
-  assert.match(s, /-studio-make-next\.json$/);
-  assert.equal(await queueRequest(fake, { kind: "make-next" }), null, "a second make-next is not queued while one waits");
-  assert.equal((await fs.readdir(path.join(home, "requests"))).filter(n => n.includes("make-next")).length, 1);
+});
+
+test("slidePaths lists a post's images in name order, and none without a slides folder", async () => {
+  const { fake, put } = await fixture();
+  for (const n of ["slide-02.png", "slide-01.JPG", "notes.txt", "slide-03.webp"]) await put(`posts/p0001/slides/${n}`, "x");
+  assert.deepEqual(await slidePaths(fake, "p0001"), ["slide-01.JPG", "slide-02.png", "slide-03.webp"].map(n => `~/.goat-academy/posts/p0001/slides/${n}`));
+  assert.deepEqual(await slidePaths(fake, "p0002"), []);
 });
 
 test("queueRequest never overwrites a same-second request", async () => {

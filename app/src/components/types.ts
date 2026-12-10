@@ -13,7 +13,7 @@ export type ViewProps = {
   busy: (id: string) => boolean // a write for this card is in flight
   onOpen: (id: string) => void // opens the card sheet
   onAct: (c: Post, a: Action, text?: string, files?: File[]) => void // "answer" | "footage" | "approve" | "skip" | "change" | ...
-  onMakeNext: () => void
+  desktop: any // the desktop API with full access, else null: Өнөөдөр reads the draft's first slide
   chat: ChatHooks
 }
 

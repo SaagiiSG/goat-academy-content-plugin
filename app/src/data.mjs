@@ -62,8 +62,6 @@ export async function setStatus(desktop, card, to, { note, waitingOn } = {}) {
 }
 
 export async function queueRequest(desktop, { kind, card = "", text = "" }, d = new Date()) {
-  // One pending make-next is enough: 8 Dec, four test presses queued four posts. Returns null when skipped.
-  if (kind === "make-next" && (await list(desktop.fs, `${HOME}/requests`)).some(e => e.name.includes("-studio-make-next"))) return null;
   const base = `${day(d).replaceAll("-", "")}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${card || "studio"}-${kind}`;
   await desktop.fs.mkdir(`${HOME}/requests`, { recursive: true });
   let name = `${base}.json`;
@@ -104,6 +102,10 @@ export async function saveFootage(desktop, cardId, files) {
   }
   return saved;
 }
+
+/** A post's slide images, sorted by name, as full paths. No slides folder reads as none. */
+export const slidePaths = async (desktop, id) => (await desktop.fs.readdir(`${HOME}/posts/${id}/slides`).catch(() => []))
+  .filter(e => e.isFile && /\.(png|jpe?g|webp)$/i.test(e.name)).map(e => `${HOME}/posts/${id}/slides/${e.name}`).sort();
 
 export async function readPreview(desktop, path) {
   const ext = path.split(".").pop().toLowerCase();

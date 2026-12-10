@@ -1,43 +1,47 @@
-import { useEffect, useRef, useState } from "react"
-import { Check, Plus, RotateCcw, Upload } from "lucide-react"
-import { heroCards, left, nextPost, pace, stepsDone } from "../today.mjs"
+import { useEffect, useState } from "react"
+import { Check, Film, Pencil, Plus, RotateCcw, Upload } from "lucide-react"
+import { left, nextPost, nextStep, pace, stepsDone } from "../today.mjs"
+import { readPreview, slidePaths } from "../data.mjs"
 import { weekDays, ymd } from "../weeks.mjs"
 import { MAX_UPLOADS_PER_DAY } from "../../../scripts/lib/pace.mjs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Textarea } from "@/components/ui/textarea"
 import { dayLabel, firstTime } from "@/components/Board"
 import { lastNote } from "@/components/CardSheet"
+import type { Step } from "@/components/ChatPanel"
 import { Empty, fmt, live, planWeeks, short } from "@/components/Views"
 import type { Post, ViewProps } from "@/components/types"
 import { ANGLE, angleNo, cn, s } from "@/lib/utils"
 import { t } from "@/copy"
 
-// shortcut: the mockup's angle-balance panel is left to Сар/Стратеги, and the stepper uses ‹ › not lucide icons (6 KB budget).
+// shortcut: the mockup's angle-balance panel is left to Сар/Стратеги (6 KB budget).
 const x = t.cToday
 const MUTED = "text-sm text-muted-foreground"
 const stamp = (v: string) => `${short(ymd(new Date(v)))} ${new Date(v).toTimeString().slice(0, 5)}`
 const plat = (k: string) => t.platform[k] ?? "Meta"
+const ACT = { draft: [t.next.approve, Check], upload: [t.next.upload, Upload], failed: [t.next.retry, RotateCcw], waiting: [t.next.answer, Check], make: [t.next.make, Plus], done: [t.next.tomorrow, Plus] } as Record<string, [string, typeof Check]>
 
-export function TodayView({ plan, cards, results, state, pending, canAct, busy, onOpen, onAct, onMakeNext }: ViewProps) {
+export function TodayView({ plan, cards, results, state, pending, canAct, busy, onOpen, onAct, desktop, chat }: ViewProps) {
   const [now, setNow] = useState(() => new Date())
-  const [i, setI] = useState(0)
-  const [ans, setAns] = useState(["", ""]) // [card id, text]: the typed answer belongs to one card
-  const pick = useRef<HTMLInputElement>(null)
+  const [thumb, setThumb] = useState(["", ""]) // [card id, first slide]: a draft's preview
+  const st: Step = nextStep(cards, { progress: chat.progress, running: chat.running, state, now })
+  const { kind, card: c, progress: p, locked, send, code } = st
+  const draft = kind === "draft" ? c!.id : ""
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 6e4); return () => clearInterval(id) }, [])
+  useEffect(() => {
+    if (!desktop || !draft) return
+    let on = true
+    slidePaths(desktop, draft).then((l: string[]) => l[0] && readPreview(desktop, l[0])).then((src: string) => on && src && setThumb([draft, src]), () => {})
+    return () => { on = false }
+  }, [desktop, draft, c?.history?.length])
   if (!plan) return <Empty text={t.noPlan} />
 
   const lv = live(cards)
-  const list: Post[] = heroCards(lv)
-  const k = Math.max(0, Math.min(i, list.length - 1))
-  const c: Post | undefined = list[k]
-  const failed = c?.status === "failed"
   const n = angleNo(plan, c?.angle)
-  const dis = !canAct || (!!c && busy(c.id))
-  const text = ans[0] === c?.id ? ans[1] : ""
   const nx = nextPost(lv, now)
   const lt = nx && left(nx.at, now)
+  const until = lt && (lt.d ? `${lt.d}${x.u[0]} ${lt.h}${x.u[1]}` : `${lt.h}${x.u[1]} ${lt.m}${x.u[2]}`)
   const done = nx ? stepsDone(nx.card.status) : 0
   const key = results.some((r) => r.views7 != null) ? "views7" : "views48"
   const rs = results.filter((r) => r[key] != null)
@@ -45,63 +49,68 @@ export function TodayView({ plan, cards, results, state, pending, canAct, busy, 
   const days = weekDays(s(plan.start), planWeeks(plan).now)
   const hot = (c: Post) => c.status === "waiting" || c.status === "failed"
   const counts = ["posted", "scheduled", "approved", "waiting", "failed", "draft", "idea"].map((st) => [st, lv.filter((c) => c.status === st).length] as const).filter(([, m]) => m)
+  const making = kind === "working" ? s(c?.date) || ymd(now) : "" // the week cell of the post being made
+  const head = { working: t.next.working, draft: t.status.draft, upload: t.status.approved, failed: t.failedWhy, waiting: t.question, done: x.nextPost }[kind]
+    ?? (c?.date === ymd(now) ? t.next.notMadeToday : short(s(c?.date)) + t.next.notMadeOn)
+  const big = kind === "done" ? until || x.none : c ? s(c.hook_a) || t.noHook : "" // done: the countdown, as in «Дараагийн пост»
+  const m = kind === "done" ? null : c // the meta line belongs to the hook, not the countdown
+  const go = kind === "draft" ? () => onAct(c!, "approve")
+    : kind === "waiting" ? () => chat.focusQuestion(c!.id)
+    : send ? () => chat.send(send)
+    : code ? () => chat.openCode(code)
+    : null
+  const [label, Icon] = ACT[kind] ?? []
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="gutter grid gap-4 pb-4 lg:grid-cols-[1fr_22rem]">
-        <Card className="gap-2 p-6 lg:row-span-2">
-          <h2 className="flex items-center gap-2 pb-4 font-semibold">
-            {!c ? x.none : failed ? t.failedWhy : c.status === "draft" ? t.status.draft : t.question}
-            {list.length > 1 && (
-              <span className="ml-auto flex items-center gap-2 font-normal text-muted-foreground">
-                {k + 1} / {list.length}
-                <Button variant="outline" size="icon-sm" aria-label={x.prev} disabled={!k} onClick={() => setI(k - 1)}>‹</Button>
-                <Button variant="outline" size="icon-sm" aria-label={x.next} disabled={k === list.length - 1} onClick={() => setI(k + 1)}>›</Button>
-              </span>
+        <Card className="flex-row gap-5 p-6 lg:col-span-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 [overflow-wrap:anywhere]">
+            <h2 className={cn(MUTED, "font-semibold")}>{head}</h2>
+            {big && <p className="line-clamp-3 text-[30px] leading-snug font-semibold">{big}</p>}
+            {m && (
+              <p className={cn(MUTED, "flex flex-wrap items-center gap-2")}>
+                {[dayLabel(m.date), firstTime(m), t.media[s(m.media)] ?? s(m.media)].filter(Boolean).join(" · ")}
+                <span className="rounded-md px-1.5 py-0.5 text-xs text-foreground" style={{ background: `color-mix(in oklab, ${ANGLE[n]} 25%, var(--card))` }}>{n || "–"} · {n ? s(m.angle) : t.otherAngle}</span>
+                {pending.has(m.id) && <Badge variant="secondary" className="ring-1 ring-foreground/15">{t.queued}</Badge>}
+              </p>
             )}
-          </h2>
-          {c ? (
-            <>
-              <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {dayLabel(c.date)} {firstTime(c)}
-                <span className="rounded-md px-1.5 py-0.5 text-foreground" style={{ background: `color-mix(in oklab, ${ANGLE[n]} 25%, var(--card))` }}>{n || "–"} · {n ? s(c.angle) : t.otherAngle}</span>
-                {pending.has(c.id) && <Badge variant="secondary" className="ring-1 ring-foreground/15">{t.queued}</Badge>}
-              </p>
-              <p className="line-clamp-3 text-[30px] leading-snug font-semibold [overflow-wrap:anywhere]">
-                {(c.status === "waiting" ? s(c.waiting_on) : failed ? lastNote(c) || t.noReason : s(c.hook_a)) || t.noHook}
-              </p>
-              {c.status !== "draft" && (
-                <button type="button" onClick={() => onOpen(c.id)} className={cn(MUTED, "line-clamp-3 text-left hover:text-foreground")}>Hook: “{s(c.hook_a) || t.noHook}”</button>
-              )}
-              {c.status === "waiting" ? (
-                <>
-                  <Textarea className="flex-1 text-base" value={text} onChange={(e) => setAns([c.id, e.target.value])} placeholder={t.answerPh} aria-label={t.question} disabled={dis} />
-                  <div className="flex gap-2">
-                    <Button variant="ghost" disabled={dis} onClick={() => pick.current?.click()}><Upload />{t.pick}</Button>
-                    <input ref={pick} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) onAct(c, "footage", "", f) }} />
-                    <Button size="lg" className="ml-auto" disabled={dis || !text.trim()} onClick={() => onAct(c, "answer", text.trim())}><Check />{t.answer}</Button>
+            {kind === "working" && (
+              <>
+                <div className="flex items-center gap-3 pt-3 text-sm font-semibold">
+                  <div role="progressbar" aria-label={t.next.working} aria-valuemax={p?.total} aria-valuenow={p?.n} className="h-1.5 flex-1 rounded-full bg-muted-foreground/30">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(1, p ? p.n / p.total || 0 : 0) * 100}%` }} />
                   </div>
-                </>
-              ) : (
-                <Button size="lg" className="self-start" disabled={failed && dis} onClick={() => (failed ? onAct(c, "retry") : onOpen(c.id))}>
-                  {failed ? <RotateCcw /> : <Check />}{failed ? t.retry : t.approve}
-                </Button>
-              )}
-            </>
-          ) : (
-            <Button size="lg" className="self-start" disabled={!canAct} onClick={onMakeNext}><Plus />{t.makeNext}</Button>
+                  {p ? `${s(p.label)} ${p.n} / ${p.total}` : chat.activity}
+                </div>
+                <p className="text-xs text-muted-foreground">{locked ? t.chat.locked : t.next.workingNote}</p>
+              </>
+            )}
+            {kind === "failed" && <p>{lastNote(c!) || t.noReason}</p>}
+            {kind === "waiting" && <p className="border-l-3 border-angle-3 pl-2 font-semibold">{s(c!.waiting_on)}</p>}
+            {go && Icon && (
+              <div className="flex gap-2 pt-3">
+                <Button size="lg" disabled={!canAct || (!!draft && busy(draft))} onClick={go}><Icon />{label}</Button>
+                {draft && <Button size="lg" variant="outline" disabled={!canAct} onClick={() => chat.prefill(`${draft}-ийг засъя: `)}><Pencil />{t.next.edit}</Button>}
+              </div>
+            )}
+          </div>
+          {draft && (
+            <button type="button" aria-label={t.next.view} onClick={() => onOpen(draft)} className="flex aspect-[4/5] h-36 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background ring-1 ring-foreground/10">
+              {thumb[0] === draft ? <img src={thumb[1]} alt="" className="h-full" /> : /^video/.test(s(c!.media)) && <Film className="size-8 text-muted-foreground" />}
+            </button>
           )}
         </Card>
 
         <Card className="gap-2 p-4">
           <h2 className="font-semibold">{x.nextPost}</h2>
-          {nx && lt ? (
+          {nx && until ? (
             <>
-              <p className="text-[30px] font-semibold tabular-nums">{lt.d ? `${lt.d}${x.u[0]} ${lt.h}${x.u[1]}` : `${lt.h}${x.u[1]} ${lt.m}${x.u[2]}`}</p>
+              <p className="text-[30px] font-semibold tabular-nums">{until}</p>
               <p className={MUTED}>{dayLabel(nx.card.date)} · {Object.entries(nx.card.times ?? {}).map(([e, v]) => `${s(v)} ${plat(e)}`).join(" · ")}</p>
               <button type="button" onClick={() => onOpen(nx.card.id)} className="line-clamp-3 text-left font-semibold hover:underline">“{s(nx.card.hook_a) || t.noHook}”</button>
               <p className={cn(MUTED, "mt-auto flex gap-4")}>
-                {[t.status.draft, t.approve, t.status.scheduled].map((a, j) => <b key={a} className={j < done ? "text-foreground" : "font-normal"}>{j + 1} {a}</b>)}
+                {[t.status.draft, t.next.approve, t.status.scheduled].map((a, j) => <b key={a} className={j < done ? "text-foreground" : "font-normal"}>{j + 1} {a}</b>)}
               </p>
             </>
           ) : (
@@ -144,6 +153,8 @@ export function TodayView({ plan, cards, results, state, pending, canAct, busy, 
                     )
                   })}
                 </span>
+                {d === making && <span className="text-xs font-semibold">{t.next.making}</span>}
+                {lv.some((c) => c.date === d && c.status === "waiting") && <span className="text-xs font-semibold text-angle-3">{t.next.question}</span>}
               </div>
             ))}
           </div>

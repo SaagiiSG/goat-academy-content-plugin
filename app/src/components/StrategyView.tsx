@@ -38,7 +38,7 @@ function Ask({ c, n, p }: { c: Post; n: number; p: ViewProps }) {
       <span className="text-muted-foreground">{w.askOf(n, short(s(c.date)))}{p.pending.has(c.id) && " · " + t.queued}</span>
       <p className="line-clamp-3">{s(c.waiting_on) || t.question}</p>
       <Textarea value={v} onChange={(e) => setV(e.target.value)} placeholder={t.answerPh} disabled={off} className="min-h-0" />
-      <Button size="sm" variant="secondary" disabled={off || !v.trim()} onClick={() => p.onAct(c, "answer", v.trim())}>{t.answer}</Button>
+      <Button size="sm" variant="secondary" disabled={off || !v.trim()} onClick={() => p.onAct(c, "answer", v.trim())}>{t.next.answer}</Button>
     </Card>
   )
 }

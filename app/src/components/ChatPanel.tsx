@@ -130,14 +130,14 @@ export function ChatPanel({ api, chat, st, step, cards, canAct, onAct, onOpen, o
         ))}
         {active && skipped && (
           <p className={cn(MUTED, "flex items-center")}>
-            {c.q} {qs.indexOf(active) + 1} / {qs.length}
+            {t.next.question} {qs.indexOf(active) + 1} / {qs.length}
             <Button variant="link" size="xs" className="ml-auto" onClick={() => ask(active.id)}>{t.next.answer}</Button>
           </p>
         )}
         {active && !skipped && (
           <Card size="sm" className="gap-1.5 px-3">
             <p className={cn(MUTED, "flex items-center")}>
-              {c.q} {qs.indexOf(active) + 1} / {qs.length} · {dayLabel(active.date)}
+              {t.next.question} {qs.indexOf(active) + 1} / {qs.length} · {dayLabel(active.date)}
               <Button variant="link" size="xs" className="ml-auto text-muted-foreground" onClick={() => setSkipped(true)}>{c.skip}</Button>
             </p>
             <p className="text-muted-foreground">{s(active.hook_a) || t.noHook}</p>

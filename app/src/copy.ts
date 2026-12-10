@@ -5,10 +5,8 @@ export const t = {
   noGoal: "Зорилго хараахан алга",
   avatar: "Avatar",
   angle: "Angle",
-  makeNext: "Дараагийнхыг хийх",
   queued: "Дараалалд",
   queuedToast: "Дараалалд орлоо. Claude-аа нээгээрэй, шууд эхэлнэ.",
-  openedCode: "Claude Code нээгдлээ. /goat-make бичигдсэн байгаа: Enter дарахад эхэлнэ.",
   queuedAnyway: "Хүсэлтийг хүлээж авлаа. Пост энэ хооронд өөрчлөгдсөн ч Claude үүнийг шалгаад хийнэ.",
   empty: "Хоосон",
   noHook: "Hook хараахан алга",
@@ -45,17 +43,14 @@ export const t = {
   history: "Түүх",
   question: "Таны хариу хэрэгтэй",
   answerPh: "Хариугаа энд бичнэ үү",
-  answer: "Хариулах",
   drop: "Бичлэгээ энд чирж оруулна уу",
   pick: "Файл сонгох",
   failedWhy: "Яагаад бүтэлгүйтсэн бэ",
   noReason: "Шалтгаан бичигдээгүй.",
   notePh: "Юу нь таалагдсан, юу нь үгүй вэ?",
 
-  approve: "Батлах",
   change: "Өөрчлөх",
   skip: "Алгасах",
-  retry: "Дахин оролдох",
   restore: "Сэргээх",
   approved: "Батлагдлаа.",
   skippedToast: "Алгаслаа.",
@@ -76,8 +71,6 @@ export const t = {
   // Words for each home view, one object per view file.
   cToday: {
     none: "Таныг юу ч хүлээгээгүй",
-    prev: "Өмнөх",
-    next: "Дараах",
     nextPost: "Дараагийн пост",
     u: [" хоног", "ц", "м"],
     noCool: "Cooldown алга",
@@ -115,7 +108,6 @@ export const t = {
     stop: "Зогсоох",
     stopAsk: "Зогсоох уу? Одоогийн алхам тасарна.",
     stopPaid: "Төлбөртэй AI бичлэг эсвэл байршуулалт явж байна. Зогсоовол дэмий үрэгдэж магадгүй.",
-    q: "Асуулт",
     skip: "Алгасах",
     saved: "Хадгаллаа",
     newDay: "Шинэ өдөр",
@@ -130,14 +122,21 @@ export const t = {
     locked: "Өөр Claude ажиллаж байна",
     closeWarn: "Цонхыг хаавал Claude зогсоно",
   } as Record<string, string>,
-  // Next-step buttons: the chat's next-step card and the Өнөөдөр top card share them.
+  // Next-step words: the chat's cards, the Өнөөдөр top card and the sheet's buttons share them.
   next: {
+    working: "Одоо хийгдэж байна",
+    workingNote: "Дуусмагц энд гарч ирнэ, та батлах эсвэл засна.",
+    notMadeToday: "Өнөөдрийн пост хийгдээгүй байна",
+    notMadeOn: "-ны пост хийгдээгүй байна", // after the date label
     make: "Хийх",
     approve: "Батлах",
+    edit: "Засах",
     upload: "Байршуулах",
     retry: "Дахин оролдох",
     answer: "Хариулах",
     tomorrow: "Маргаашийнхыг хийх",
+    making: "Хийгдэж байна",
+    question: "Асуулт",
     view: "Харах", // R8: the chat's draft card opens the sheet (the preview lives there)
   },
   today: "Өнөөдөр",

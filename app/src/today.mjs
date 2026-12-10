@@ -1,12 +1,6 @@
-// Өнөөдөр view logic: which card leads, when the next post goes out, today's pace. Plain JS so node --test can import it.
+// Өнөөдөр view logic: the next step, when the next post goes out, today's pace. Plain JS so node --test can import it.
 import { canUpload, MAX_UPLOADS_PER_DAY } from "../../scripts/lib/pace.mjs";
 import { ymd } from "./weeks.mjs";
-
-/** The hero's cards: waiting and failed (they need the member), else the next draft to approve, else none. Cards arrive sorted by date (loadBoard). */
-export function heroCards(cards) {
-  const need = cards.filter(c => c.status === "waiting" || c.status === "failed");
-  return need.length ? need : cards.filter(c => c.status === "draft").slice(0, 1);
-}
 
 /** The soonest publish time still ahead, over cards that can still go out (not posted, skipped or failed): {card, at} or null. */
 export function nextPost(cards, now = new Date()) {
