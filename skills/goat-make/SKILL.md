@@ -112,15 +112,16 @@ member's own footage, take the first option that works:
 3. **`video-ai`** (`animate`) within the monthly AI budget from `profile.md`. Needs
    `KIE_API_KEY`; check it with `grep -c '^KIE_API_KEY=.' ~/.goat-academy/keys.env` (never print
    the file, never ask for a key in chat). Check the price first with the skill's `KIE price` /
-   `KIE credits` commands and add up this month's rows in `spend.md`. If the price would go
+   `KIE credits` commands and add up this month's rows in `spend.md` (not the `· not started` ones). If the price would go
    over the budget, or the budget or key is unknown, skip this option.
    **Never pay twice.** Before any `video-ai` render: if `posts/<id>/video.mp4` exists, use it and
-   do not render. If `spend.md` already has a row for this card (`· <id> ·`) but there is no
+   do not render. If `spend.md` already has a row for this card (`· <id> ·`, not ending in `· not started`) but there is no
    `video.mp4`, that render was paid: finish it from what is in `posts/<id>/` (the skill's
    `output/`), copy the result to `video.mp4`, and never start a second paid render for the card.
    If nothing usable is there, fall down to option 4 and say so in the report.
    Write the `spend.md` row right **before** you start a paid render, not after, so a stopped or crashed render
-   still counts as paid.
+   still counts as paid. If the submit fails before a job id exists, edit that row to end with `· not started` and treat
+   the card as unpaid.
 4. **A carousel** from the same script. A carousel keeps TikTok only when `profile.md`
    `## Content` has exactly the line `- TikTok photo posts: yes`; otherwise TikTok is dropped.
    - If dropping TikTok would leave no platform (a TikTok-only card), do **not** call `media`.

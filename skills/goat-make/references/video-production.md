@@ -62,8 +62,8 @@ expect clips in `raw/`. So for post `posts/<id>/`:
 
 For `animate`: run it inside `posts/<id>/` too, and copy the finished video to
 `posts/<id>/video.mp4` (the same result path as the looks). **Before spending:** check goat-make
-step 3 option 3 ("Never pay twice": an existing `video.mp4` or a `spend.md` row for this card means
-no new paid render), then check the price with the skill's `KIE price` / `KIE credits` commands, and
+step 3 option 3 ("Never pay twice": an existing `video.mp4` or a `spend.md` row for this card, not one ending
+`· not started`, means no new paid render), then check the price with the skill's `KIE price` / `KIE credits` commands, and
 stay within the member's monthly video budget in `profile.md` (track spend in
 `~/.goat-academy/spend.md`: date, post, credits). In
 learning mode always show the animatic (free still-frame cut) and get a yes before paying for
